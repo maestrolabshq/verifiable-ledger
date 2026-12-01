@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifiable Pick Ledger · Product Guide</title><style>
+@page{size:A4;margin:0}
+:root{--bg:#060b16;--surface:#0b1426;--raise:#11203a;--line:#245283;--ink:#eaf6ff;--body:#b9cde3;--muted:#7f9bbb;
+--sage:#3df2b5;--gold:#ffc857;--coral:#ff5c8a;--sky:#6aa8ff;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"DejaVu Serif",serif;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,"DejaVu Sans",sans-serif;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:var(--bg)}
+body{margin:0 auto;max-width:860px;padding:36px 28px 60px;background:var(--bg);color:var(--body);font:15px/1.7 var(--sans)}
+.cover{padding:34px 34px 30px;border:1px solid #2a5a8a;border-radius:18px;margin-bottom:34px;box-shadow:0 0 40px rgba(0,200,255,.15);
+background:radial-gradient(520px 240px at 100% 0,rgba(0,200,255,.45),transparent 70%),radial-gradient(420px 220px at 0 100%,rgba(255,60,200,.32),transparent 70%),var(--surface)}
+.kicker{font:600 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#3de0ff}
+.cover h1{font:600 42px/1.12 var(--serif);color:#9defff;margin:12px 0 8px;letter-spacing:-.01em}
+.cover p{margin:0;color:var(--muted);font-size:16px}
+.chips{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
+.chips span{font:600 12px var(--sans);padding:3px 12px;border-radius:99px;border:1px solid var(--line);color:var(--sage);background:rgba(61,242,181,.08)}
+h1,h2,h3{font-family:var(--serif);color:var(--ink);line-height:1.25;break-after:avoid}
+h1.top{display:none}
+h2{font-size:26px;margin:42px 0 14px;padding:0 0 10px 16px;border-bottom:1px solid var(--line);border-left:5px solid #3de0ff}
+h2:nth-of-type(4n+2){border-left-color:#ff4fd8} h2:nth-of-type(4n+3){border-left-color:var(--sage)} h2:nth-of-type(4n+4){border-left-color:var(--gold)}
+h3{font-size:19px;margin:26px 0 8px;color:#3de0ff}
+p{margin:0 0 14px} a{color:#3de0ff} strong{color:var(--ink)} em{color:var(--ink)}
+ul,ol{padding-left:24px;margin:0 0 16px} li{margin:5px 0} li::marker{color:#ff4fd8}
+code{font:13px var(--mono);background:var(--raise);color:#3de0ff;padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+pre{background:#050913;border:1px solid #4a3d1a;border-left:4px solid #ffc857;box-shadow:0 0 18px rgba(255,200,87,.12);border-radius:10px;padding:14px 18px;overflow-x:auto;margin:0 0 18px;break-inside:avoid}
+pre code{background:none;border:0;padding:0;color:#ffd166;font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+table{border-collapse:separate;border-spacing:0;width:100%;margin:0 0 20px;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;break-inside:avoid}
+th{background:var(--raise);color:#ff6fe0;text-align:left;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:10px 14px}
+td{padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+.callout{border:1px solid var(--line);border-left:5px solid var(--gold);background:rgba(255,200,87,.07);border-radius:10px;padding:14px 18px;margin:0 0 18px;break-inside:avoid}
+.callout.warn{border-left-color:var(--coral);background:rgba(255,92,138,.07)}
+.callout.good{border-left-color:var(--sage);background:rgba(61,242,181,.07)}
+.callout p:last-child{margin:0}
+footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+table.sheet{width:100%;border:0;border-radius:0;margin:0;font-size:inherit;overflow:visible;break-inside:auto}table.sheet td{border:0;padding:0}
+.sp{height:15mm}
+@media print{body{max-width:none;padding:0 14mm}}
+</style></head><body><table class="sheet"><thead><tr><td><div class="sp"></div></td></tr></thead><tfoot><tr><td><div class="sp"></div></td></tr></tfoot><tbody><tr><td><div class="cover"><div class="kicker">Verifiable Pick Ledger</div><h1>Product Guide</h1><p>Setup, commands and how the proof works</p><div class="chips"><span>Self-hosted</span><span>Telegram</span><span>SHA-256 hash chain</span><span>Read-only visuals</span></div></div><blockquote>
+<p><strong>New to this? Open <a href="START-HERE.md"><code>START-HERE.md</code></a> (also <code>docs/Start-Here-Guide.pdf</code>).</strong> It walks you through every click from zero, with no technical knowledge needed. The rest of this page is the technical reference.</p>
+</blockquote>
+<p>A Telegram bot that lets a tipster <strong>commit to a pick before kickoff without revealing it</strong>, then automatically <strong>reveals it at kickoff</strong> so anyone can check it wasn't changed afterwards.</p>
+<p>Python 3.10+ · python-telegram-bot · PostgreSQL (asyncpg) · SHA-256 commit-reveal with a hash chain.</p>
+<h2>Copy-paste install</h2>
+<p>On Debian, Ubuntu or Kali, this is all you need. It installs Docker if missing, asks for your bot token, channel and user id, starts everything and walks you through a first test pick:</p>
+<pre><code class="language-bash">unzip verifiable-ledger-v4.zip
+cd verifiable-ledger
+bash install.sh
+</code></pre>
+<p>Prefer to go step by step? Run the scripts one at a time (each is safe to re-run):</p>
+<pre><code class="language-bash">bash scripts/01-install-docker.sh   # installs Docker + Compose plugin (skips if present)
+bash scripts/02-configure.sh        # asks for token/channel/admin id, writes .env (chmod 600)
+bash scripts/03-start.sh            # builds, starts, waits until healthy
+bash scripts/04-test.sh             # first test pick + verify.py
+</code></pre>
+<p>Day to day:</p>
+<pre><code class="language-bash">bash scripts/stop.sh                # stop (data kept)
+bash scripts/update.sh              # back up the database, rebuild, restart
+bash scripts/update.sh new-release.zip   # same, first copying files from a newer zip
+docker compose logs -f bot          # watch the logs
+</code></pre>
+<div class="callout good"><p>The scripts never print your bot token. Beginners: use <code>START-HERE.md</code> / <code>docs/Start-Here-Guide.pdf</code>.</p></div>
+<h2>Publish your visual track record</h2>
+<pre><code class="language-bash">bash scripts/05-publish.sh          # reads the database, writes ledger-out/
+bash scripts/05-publish.sh --demo   # sample data, no Docker needed
+</code></pre>
+<p>Output in <code>ledger-out/</code>: <code>ledger.html</code> (read-only page that re-verifies every pick in the viewer's browser), <code>ledger.pdf</code>, <code>card.png</code> (share card), <code>guide-1..5.png</code> (Telegram how-to slides) and <code>ledger.json</code> (for <code>verify.py --chain</code>). PNG and PDF need Chromium (<code>sudo apt-get install -y chromium</code>); the HTML never does. Post <code>card.png</code>, pin it, and share <code>ledger.html</code>. The page is only a view: the proof is the public channel, so compare the chain tip shown on the page with it.</p>
+<h2>How it works</h2>
+<ol>
+<li><code>/pick</code> builds a canonical JSON payload (tipster, fixture, market, selection, odds, stake, kickoff) and a random 16-byte salt.</li>
+<li>Commitment hash = <code>sha256( prev_hash | canonical_json | salt )</code>, where <code>prev_hash</code> is the previous pick's hash (a global hash chain; the first pick uses 64 zeros).</li>
+<li>The hash — never the details — is posted to your public Telegram channel. Telegram's message timestamp is the external time anchor.</li>
+<li>At the real kickoff time a background worker posts the payload and salt to the channel. Anyone can recompute the hash with <code>verify.py</code> (standard library only, no database or Telegram).</li>
+<li>The database is append-only (triggers block DELETE, TRUNCATE and edits of committed fields), and <code>pick_public</code> hides payload and salt until the pick is revealed.</li>
+</ol>
+<h2>Trust model — and its limits</h2>
+<p>What it gives you:
+- A pick can't be changed after the fact without the hash no longer matching the one in the channel.
+- Removing or reordering picks breaks the chain, so cherry-picking winners is detectable by anyone who has the channel history.
+- Time of commitment is attested by Telegram, not just by your own server.</p>
+<p>What it does <strong>not</strong> give you:
+- It is not a blockchain and has no consensus. The operator controls the bot, the channel and the database; a database superuser can disable triggers. Trust comes from the <em>public channel history</em>, so don't delete channel messages.
+- It proves <em>when</em> you committed, not that the odds were actually available at a bookmaker, or that results are honest. Settlement (<code>/settle</code>) is entered by the tipster.
+- A tipster can still make many commits and only publicise some; the chain only proves order and integrity of what was committed. Publish the channel link and encourage followers to check it.
+- Kickoff time and the hash chain links are visible before reveal; fixture, market, selection, odds and stake are not.
+- Salt is 128-bit random; a pick's details cannot be brute-forced from the hash.</p>
+<h2>Manual setup (Docker)</h2>
+<p>You need Docker with the Compose plugin, a bot token from @BotFather, a <strong>public</strong> Telegram channel with the bot added as an admin who can post, and your numeric Telegram user id (e.g. from @userinfobot).</p>
+<ol>
+<li>Unzip and enter the folder:</li>
+</ol>
+<pre><code class="language-bash">unzip verifiable-ledger-v4.zip
+cd verifiable-ledger
+</code></pre>
+<ol start="2">
+<li>Create your config and edit it (set <code>BOT_TOKEN</code>, <code>CHANNEL_ID</code>, <code>ADMIN_IDS</code>, <code>DB_PASS</code>):</li>
+</ol>
+<pre><code class="language-bash">cp .env.example .env
+nano .env
+</code></pre>
+<ol start="3">
+<li>Start the bot and database (<code>schema.sql</code> is applied automatically the first time the database volume is created):</li>
+</ol>
+<pre><code class="language-bash">docker compose up -d --build
+</code></pre>
+<ol start="4">
+<li>Check that it is running:</li>
+</ol>
+<pre><code class="language-bash">docker compose ps
+docker compose logs -f bot
+</code></pre>
+<ol start="5">
+<li>Run the tests (no Docker, database or Telegram needed):</li>
+</ol>
+<pre><code class="language-bash">python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest
+</code></pre>
+<ol start="6">
+<li>Try the offline verifier (prints <code>VALID</code>):</li>
+</ol>
+<pre><code class="language-bash">python3 verify.py --payload '{&quot;a&quot;:1}' --salt 00112233445566778899aabbccddeeff --prev 0000000000000000000000000000000000000000000000000000000000000000 --hash b3f8e082ba389484441233d1e9d9cac68b486e312a6166d8211df4ba3819d5f7
+</code></pre>
+<h2>Manual setup (without Docker)</h2>
+<ol>
+<li>Create a virtualenv and install dependencies:</li>
+</ol>
+<pre><code class="language-bash">python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+</code></pre>
+<ol start="2">
+<li>Create the database and apply the schema (adjust names/passwords; they must match <code>.env</code>):</li>
+</ol>
+<pre><code class="language-bash">sudo -u postgres psql -c &quot;CREATE USER ledger WITH PASSWORD 'change-me';&quot;
+sudo -u postgres psql -c &quot;CREATE DATABASE ledger OWNER ledger;&quot;
+PGPASSWORD=change-me psql -h localhost -U ledger -d ledger -f schema.sql
+</code></pre>
+<ol start="3">
+<li>Configure and run:</li>
+</ol>
+<pre><code class="language-bash">cp .env.example .env
+nano .env
+python bot.py
+</code></pre>
+<h2>Configuration</h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BOT_TOKEN</code></td>
+<td>Telegram bot token</td>
+</tr>
+<tr>
+<td><code>CHANNEL_ID</code></td>
+<td>Public channel for hash anchors and reveals (required)</td>
+</tr>
+<tr>
+<td><code>ADMIN_IDS</code></td>
+<td>Comma-separated Telegram user ids; may commit and settle any pick</td>
+</tr>
+<tr>
+<td><code>ALLOWED_USER_IDS</code></td>
+<td>Comma-separated ids allowed to commit and settle their own picks</td>
+</tr>
+<tr>
+<td><code>DB_USER</code> <code>DB_PASS</code> <code>DB_NAME</code> <code>DB_HOST</code> <code>DB_PORT</code></td>
+<td>PostgreSQL connection</td>
+</tr>
+<tr>
+<td><code>REVEAL_INTERVAL_SECONDS</code></td>
+<td>Reveal worker poll interval (default 30)</td>
+</tr>
+</tbody>
+</table>
+<p>If both user lists are empty, nobody can commit (deny by default).</p>
+<h2>Commands</h2>
+<ul>
+<li><code>/pick &lt;fixture&gt; &lt;market&gt; &lt;selection&gt; &lt;odds&gt; &lt;stake&gt; &lt;kickoff ISO UTC&gt;</code> — e.g. <code>/pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z</code>. Odds are decimal (&gt;1.00), stake is in units (≤100), kickoff must be 5 minutes to 60 days in the future and include a timezone. If the channel post fails, nothing is committed.</li>
+<li><code>/verify &lt;id&gt;</code> — full hash, previous hash, and after kickoff the payload and full salt.</li>
+<li><code>/settle &lt;id&gt; win|loss|void|push</code> — authorised users, revealed picks only, once.</li>
+<li><code>/stats [all]</code> — record, units and ROI (win = stake×(odds−1), loss = −stake, void/push = 0; ROI on win+loss stakes). Defaults to your own picks.</li>
+</ul>
+<h2>Verifying independently</h2>
+<pre><code class="language-bash">python verify.py --payload '{&quot;fixture&quot;:&quot;...&quot;}' --salt &lt;hex&gt; --prev &lt;prev_hash&gt; --hash &lt;hash&gt;
+python verify.py --chain export.json     # list of {id, prev_hash, hash, payload?, salt?}
+</code></pre>
+<h2>Using the bot</h2>
+<p>Send these to the bot in Telegram:</p>
+<pre><code class="language-text">/pick &quot;Arsenal v Chelsea&quot; &quot;Match Odds&quot; Arsenal 2.10 2 2026-12-05T15:00:00Z
+/verify 1
+/settle 1 win
+/stats
+</code></pre>
+<p><code>/pick</code> posts only the hash to the channel; the details appear at kickoff. <code>/settle</code> works after the reveal.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>A setup script failed.</strong> Read the red <code>ERROR</code> line and the <code>→</code> hint under it, fix that, and run the same script again; finished work is skipped.</li>
+<li><strong>Token exposed in logs or chat?</strong> Revoke it in @BotFather (<code>/revoke</code>, or Bot Settings &gt; API Token) and put the new token in <code>.env</code>. The bot keeps httpx/httpcore logging at WARNING so tokens are not logged, but older logs or other tools may have recorded one.</li>
+<li><strong>"You are not authorised to commit picks."</strong> Put your numeric Telegram id in <code>ADMIN_IDS</code> in <code>.env</code>, then <code>docker compose up -d</code> to apply.</li>
+<li><strong>"Commit failed (nothing was recorded)."</strong> The bot could not post to the channel. Check <code>CHANNEL_ID</code> and that the bot is a channel admin allowed to post (<code>docker compose logs bot</code>).</li>
+<li><strong>Bot exits with "BOT_TOKEN and CHANNEL_ID must be set".</strong> Fill in <code>.env</code>.</li>
+<li><strong><code>DB_PASS</code> error from compose.</strong> Set <code>DB_PASS</code> in <code>.env</code>.</li>
+<li><strong>Database password changes have no effect.</strong> The password is fixed when the volume is first created; reset with <code>docker compose down -v</code> (this deletes all data).</li>
+<li><strong>Kickoff rejected.</strong> Use ISO 8601 with a timezone, e.g. <code>2026-12-05T15:00:00Z</code>, 5 minutes to 60 days ahead.</li>
+</ul>
+<h2>DISCLAIMER</h2><div class="callout warn"><p>This is a generic, self-hosted record-keeping tool: it timestamps and hash-chains entries so they can be verified later. The seller does not provide tips, betting advice or financial advice, and does not operate any service you run with it. Gambling and tipster laws vary by jurisdiction, and you, the buyer, are solely responsible for legal compliance. The software is provided "as is" without warranty of any kind.</p></div><footer>Verifiable Pick Ledger · record-keeping tool, not betting advice.</footer></td></tr></tbody></table></body></html>

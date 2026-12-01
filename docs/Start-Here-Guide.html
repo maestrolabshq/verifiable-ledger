@@ -1,0 +1,311 @@
+<!DOCTYPE html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifiable Pick Ledger · Start Here</title><style>
+@page{size:A4;margin:0}
+:root{--bg:#060b16;--surface:#0b1426;--raise:#11203a;--line:#245283;--ink:#eaf6ff;--body:#b9cde3;--muted:#7f9bbb;
+--sage:#3df2b5;--gold:#ffc857;--coral:#ff5c8a;--sky:#6aa8ff;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"DejaVu Serif",serif;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,"DejaVu Sans",sans-serif;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:var(--bg)}
+body{margin:0 auto;max-width:860px;padding:36px 28px 60px;background:var(--bg);color:var(--body);font:15px/1.7 var(--sans)}
+.cover{padding:34px 34px 30px;border:1px solid #2a5a8a;border-radius:18px;margin-bottom:34px;box-shadow:0 0 40px rgba(0,200,255,.15);
+background:radial-gradient(520px 240px at 100% 0,rgba(0,200,255,.45),transparent 70%),radial-gradient(420px 220px at 0 100%,rgba(255,60,200,.32),transparent 70%),var(--surface)}
+.kicker{font:600 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#3de0ff}
+.cover h1{font:600 42px/1.12 var(--serif);color:#9defff;margin:12px 0 8px;letter-spacing:-.01em}
+.cover p{margin:0;color:var(--muted);font-size:16px}
+.chips{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
+.chips span{font:600 12px var(--sans);padding:3px 12px;border-radius:99px;border:1px solid var(--line);color:var(--sage);background:rgba(61,242,181,.08)}
+h1,h2,h3{font-family:var(--serif);color:var(--ink);line-height:1.25;break-after:avoid}
+h1.top{display:none}
+h2{font-size:26px;margin:42px 0 14px;padding:0 0 10px 16px;border-bottom:1px solid var(--line);border-left:5px solid #3de0ff}
+h2:nth-of-type(4n+2){border-left-color:#ff4fd8} h2:nth-of-type(4n+3){border-left-color:var(--sage)} h2:nth-of-type(4n+4){border-left-color:var(--gold)}
+h3{font-size:19px;margin:26px 0 8px;color:#3de0ff}
+p{margin:0 0 14px} a{color:#3de0ff} strong{color:var(--ink)} em{color:var(--ink)}
+ul,ol{padding-left:24px;margin:0 0 16px} li{margin:5px 0} li::marker{color:#ff4fd8}
+code{font:13px var(--mono);background:var(--raise);color:#3de0ff;padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+pre{background:#050913;border:1px solid #4a3d1a;border-left:4px solid #ffc857;box-shadow:0 0 18px rgba(255,200,87,.12);border-radius:10px;padding:14px 18px;overflow-x:auto;margin:0 0 18px;break-inside:avoid}
+pre code{background:none;border:0;padding:0;color:#ffd166;font-size:12.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+table{border-collapse:separate;border-spacing:0;width:100%;margin:0 0 20px;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;break-inside:avoid}
+th{background:var(--raise);color:#ff6fe0;text-align:left;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:10px 14px}
+td{padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+.callout{border:1px solid var(--line);border-left:5px solid var(--gold);background:rgba(255,200,87,.07);border-radius:10px;padding:14px 18px;margin:0 0 18px;break-inside:avoid}
+.callout.warn{border-left-color:var(--coral);background:rgba(255,92,138,.07)}
+.callout.good{border-left-color:var(--sage);background:rgba(61,242,181,.07)}
+.callout p:last-child{margin:0}
+footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+table.sheet{width:100%;border:0;border-radius:0;margin:0;font-size:inherit;overflow:visible;break-inside:auto}table.sheet td{border:0;padding:0}
+.sp{height:15mm}
+@media print{body{max-width:none;padding:0 14mm}}
+</style></head><body><table class="sheet"><thead><tr><td><div class="sp"></div></td></tr></thead><tfoot><tr><td><div class="sp"></div></td></tr></tfoot><tbody><tr><td><div class="cover"><div class="kicker">Verifiable Pick Ledger</div><h1>Start Here</h1><p>Set up your ledger from zero, step by step</p><div class="chips"><span>Self-hosted</span><span>Telegram</span><span>SHA-256 hash chain</span><span>Read-only visuals</span></div></div><p><strong>No tech skills needed.</strong> If you can use Telegram and copy and paste, you can do this. Allow about <strong>45 minutes</strong> the first time. Every step says what you should see, and what to do if you don't.</p>
+<blockquote>
+<p><strong>The one rule:</strong> you only ever <em>copy and paste</em>. Wherever you see a gold box, copy it exactly, paste it, and press <strong>Enter</strong>.</p>
+</blockquote>
+<h2>What you are building</h2>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A Telegram bot</strong></td>
+<td>You send it a pick. It locks the pick with a digital fingerprint (a <em>hash</em>).</td>
+</tr>
+<tr>
+<td><strong>A public channel</strong></td>
+<td>The bot posts the fingerprint here before kickoff, then the full pick at kickoff. Your followers see both.</td>
+</tr>
+<tr>
+<td><strong>A small rented computer (server)</strong></td>
+<td>Runs the bot 24/7, so it works while your own computer is off.</td>
+</tr>
+</tbody>
+</table>
+<p>Because Telegram stamps the time on the fingerprint, nobody can say you edited a pick after the game started. That is the trust.</p>
+<h2>Before you begin: what you need</h2>
+<ul>
+<li>☐ A Telegram account on your phone</li>
+<li>☐ A computer with a web browser (Windows, Mac or Linux all work)</li>
+<li>☐ A card for a small server, about <strong>US$5 to $7 a month</strong> (cancel any time)</li>
+</ul>
+<p><em>Why a server?</em> The bot must stay on 24/7 to post each reveal at kickoff. On your own laptop it would stop whenever the laptop sleeps. You pay the hosting company directly; the ledger itself has no subscription. Already have an always-on computer (a spare PC, Raspberry Pi or home server running Ubuntu)? Use it and skip the rental.
+- ☐ The file you downloaded: <code>verifiable-ledger-v4.zip</code></p>
+<hr />
+<h2>Part 1: Telegram (10 minutes, phone is fine)</h2>
+<h3>Step 1. Create your bot and get its token</h3>
+<ol>
+<li>In Telegram, search for <strong>@BotFather</strong> (it has a blue tick) and open it.</li>
+<li>Send <code>/newbot</code>.</li>
+<li>It asks for a <strong>name</strong> (shown to people, for example <code>My Verified Tips</code>), then a <strong>username</strong> that must end in <code>bot</code> (for example <code>my_verified_tips_bot</code>).</li>
+<li>BotFather replies with a long <strong>token</strong> that looks like <code>123456789:AAH-xxxxxxxxxxxxxxxxxxxxxxxx</code>.</li>
+</ol>
+<p><strong>Copy the token into a note on your phone.</strong> You need it in Part 3.</p>
+<blockquote>
+<p><strong>Treat the token like a password.</strong> Anyone with it controls your bot. Never post it. If it leaks, send <code>/revoke</code> to @BotFather for a new one.</p>
+</blockquote>
+<h3>Step 2. Create your public channel</h3>
+<ol>
+<li>Telegram menu &gt; <strong>New Channel</strong>. Name it (for example <code>My Verified Ledger</code>).</li>
+<li>Choose <strong>Public</strong> and pick a link such as <code>my_verified_ledger</code>. Your channel is now <code>@my_verified_ledger</code>.</li>
+<li><strong>It must be Public.</strong> That is how your followers can check it.</li>
+</ol>
+<h3>Step 3. Add your bot to the channel as an admin</h3>
+<ol>
+<li>Open your channel &gt; its name at the top &gt; <strong>Administrators</strong> &gt; <strong>Add Administrator</strong>.</li>
+<li>Search for your bot's username and select it.</li>
+<li>Make sure <strong>Post Messages</strong> is switched <strong>on</strong>, then save.</li>
+</ol>
+<h3>Step 4. Find your Telegram ID</h3>
+<ol>
+<li>Search for <strong>@userinfobot</strong> and press <strong>Start</strong>.</li>
+<li>It replies with a number, for example <code>123456789</code>. This is your <strong>ID</strong>. Add it to the same note.</li>
+</ol>
+<p>You now have <strong>3 things</strong> written down:</p>
+<ol>
+<li>The bot <strong>token</strong> (long, with a colon)</li>
+<li>The channel name (<code>@my_verified_ledger</code>)</li>
+<li>Your <strong>ID</strong> (a number)</li>
+</ol>
+<hr />
+<h2>Part 2: Rent your small server (10 minutes)</h2>
+<p>A server is just a computer in a data centre that stays on. You control it through a <strong>web page</strong>, so you never install anything on your own computer.</p>
+<h3>Step 5. Create the server</h3>
+<ol>
+<li>Pick any well-known provider: <strong>DigitalOcean, Vultr, Linode or Hetzner</strong>. They all work the same way. Create an account.</li>
+<li>Choose <strong>Create Server</strong> (some call it a <em>Droplet</em> or <em>Instance</em>) with these settings:<ul>
+<li><strong>Operating system: Ubuntu 24.04</strong> (this matters; other systems will not work)</li>
+<li><strong>Size:</strong> the smallest plan with <strong>at least 1 GB of memory</strong> (about $5 to $7 a month)</li>
+<li><strong>Location:</strong> anywhere near you</li>
+<li><strong>Login:</strong> choose a <strong>password</strong> if offered, and save it</li>
+</ul>
+</li>
+<li>Press <strong>Create</strong>. After about a minute the server shows as running.</li>
+</ol>
+<h3>Step 6. Open the server's console</h3>
+<p>On your server's page, look for a button named <strong>Console</strong>, <strong>Launch Console</strong> or <strong>Access</strong>. Click it. A black window opens with a blinking cursor. This is the <em>terminal</em>. Log in with the username <code>root</code> and your password when it asks. (When you type a password nothing appears on screen. That is normal. Just type it and press Enter.)</p>
+<p><strong>You should see</strong> a line ending with <code>#</code> or <code>$</code>. You are in.</p>
+<hr />
+<h2>Part 3: Install the ledger (15 minutes)</h2>
+<h3>Step 7. Get the zip onto the server</h3>
+<p>Choose the easiest of these.</p>
+<p><strong>Option 1: Paste a download link (easiest).</strong></p>
+<ol>
+<li>On your computer, open your Gumroad library, find the ledger, and <strong>right-click the download button &gt; Copy link address</strong>.</li>
+<li>In the server console, type <code>wget -O ledger.zip</code> then a space, then a double quote <code>"</code>, paste the link, type another double quote <code>"</code>, and press Enter.</li>
+<li>If it prints <code>saved</code>, you're done. If it shows an error, use Option 2.</li>
+</ol>
+<p><strong>Option 2: Upload the file.</strong></p>
+<p>Many providers have an <strong>Upload</strong> button in the console. If yours doesn't, use the free app <strong>WinSCP</strong> (Windows) or <strong>Cyberduck</strong> (Mac). Connect with your server's address, username <code>root</code> and password, then drag <code>verifiable-ledger-v4.zip</code> across.</p>
+<h3>Step 8. Unpack it</h3>
+<p>Copy and paste these two lines (change the zip name if yours is different):</p>
+<pre><code class="language-bash">apt-get update &amp;&amp; apt-get install -y unzip
+unzip -o ledger.zip &amp;&amp; cd verifiable-ledger
+</code></pre>
+<blockquote>
+<p>If you uploaded the file with its original name, use <code>unzip -o verifiable-ledger-v4.zip &amp;&amp; cd verifiable-ledger</code>.</p>
+</blockquote>
+<h3>Step 9. Run the installer</h3>
+<pre><code class="language-bash">bash install.sh
+</code></pre>
+<p>The installer walks you through everything with plain questions. It looks like this:</p>
+<table>
+<thead>
+<tr>
+<th>It asks</th>
+<th>You do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ready to begin?</strong></td>
+<td>Press <strong>Enter</strong></td>
+</tr>
+<tr>
+<td>Installing Docker (a helper program)</td>
+<td>Wait a few minutes</td>
+</tr>
+<tr>
+<td><strong>Paste your bot token</strong></td>
+<td>Paste the token from Step 1 and press Enter. <em>Nothing appears as you paste. That's normal and keeps it private.</em></td>
+</tr>
+<tr>
+<td><strong>Channel</strong></td>
+<td>Type <code>@my_verified_ledger</code> (your own) and press Enter</td>
+</tr>
+<tr>
+<td><strong>Admin user id</strong></td>
+<td>Type the number from Step 4 and press Enter</td>
+</tr>
+</tbody>
+</table>
+<p><strong>You should see</strong> green ticks. The installer checks your token and posts then deletes a small test message in your channel. If any check fails, it tells you what to fix in plain words. Fix it, then run <code>bash install.sh</code> again. Finished steps are skipped, so you won't lose anything.</p>
+<p>When it finishes it says <strong>"Your ledger is live."</strong></p>
+<hr />
+<h2>Part 4: Your first pick (5 minutes)</h2>
+<p>The installer shows a ready-made test pick with a kickoff 8 minutes away.</p>
+<ol>
+<li>Open your bot in Telegram and press <strong>Start</strong>.</li>
+<li>Copy the <code>/pick ...</code> line the installer showed and send it to your bot.</li>
+<li>Look at your channel. A <strong>🔒 Committed</strong> post appears with a long fingerprint. The details stay secret.</li>
+<li>Wait for the kickoff time. A <strong>🔓 Revealed</strong> post appears with the full pick.</li>
+<li>Back in the console, press <strong>Enter</strong> to continue. Copy the whole 🔓 Revealed message from your channel, paste it into the console, then press <strong>Enter</strong> on an empty line. The installer checks the fingerprint and prints <strong>VALID</strong>.</li>
+</ol>
+<p><strong>You just made your first verifiable pick.</strong></p>
+<h3>Sending real picks</h3>
+<pre><code class="language-text">/pick &quot;Arsenal v Chelsea&quot; &quot;Match Odds&quot; Arsenal 2.10 2 2026-12-05T15:00:00Z
+</code></pre>
+<p>In order: <strong>fixture</strong>, <strong>market</strong>, <strong>selection</strong>, <strong>odds</strong> (decimal), <strong>stake</strong> (units), <strong>kickoff time</strong>.</p>
+<ul>
+<li>Keep the <strong>quotes</strong> around anything with spaces.</li>
+<li>The kickoff time must be in <strong>UTC</strong> (world standard time), written <code>YEAR-MONTH-DAY</code>, then <code>T</code>, then <code>HOUR:MINUTE:00Z</code>. Look up the current UTC time at <strong>time.is/UTC</strong> and convert from your own.</li>
+<li>It must be at least 5 minutes away.</li>
+</ul>
+<p>Afterwards: <code>/settle 1 win</code> records the result (win, loss, void or push), and <code>/stats</code> shows your record.</p>
+<hr />
+<h2>Part 5: Show it off (2 minutes)</h2>
+<p>Run this on the server any time:</p>
+<pre><code class="language-bash">bash scripts/05-publish.sh
+</code></pre>
+<p>It creates a beautiful read-only ledger page, a PDF and a share card in a folder called <code>ledger-out</code>. Post the card, pin your channel link, and tell followers: <em>"Every pick is locked before kickoff. Check it yourself."</em></p>
+<hr />
+<h2>Everyday commands</h2>
+<table>
+<thead>
+<tr>
+<th>I want to</th>
+<th>Copy and paste</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open the folder again</td>
+<td><code>cd verifiable-ledger</code></td>
+</tr>
+<tr>
+<td>Stop the bot</td>
+<td><code>bash scripts/stop.sh</code></td>
+</tr>
+<tr>
+<td>Start it again</td>
+<td><code>bash scripts/03-start.sh</code></td>
+</tr>
+<tr>
+<td>See what the bot is doing</td>
+<td><code>docker compose logs -f bot</code> (press Ctrl+C to leave)</td>
+</tr>
+<tr>
+<td>Back up and update</td>
+<td><code>bash scripts/update.sh</code></td>
+</tr>
+</tbody>
+</table>
+<p>The bot restarts by itself if the server reboots. Your picks are stored safely and are never lost when you stop or restart.</p>
+<hr />
+<h2>If something goes wrong</h2>
+<table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What it means and how to fix it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>command not found: unzip</code></td>
+<td>Run <code>apt-get update &amp;&amp; apt-get install -y unzip</code></td>
+</tr>
+<tr>
+<td><code>Telegram rejected the token</code></td>
+<td>The token was copied wrongly. Open @BotFather &gt; <code>/mybots</code> &gt; your bot &gt; <strong>API Token</strong> and copy it again.</td>
+</tr>
+<tr>
+<td><code>The bot cannot post to @channel</code></td>
+<td>The bot is not an admin yet. Redo Step 3, make sure <strong>Post Messages</strong> is on, and check the channel spelling.</td>
+</tr>
+<tr>
+<td><code>You are not authorised to commit picks</code></td>
+<td>The ID is wrong. Redo Step 4, then <code>bash scripts/02-configure.sh</code></td>
+</tr>
+<tr>
+<td><code>Kickoff rejected</code></td>
+<td>The time is in the past, less than 5 minutes away, or not UTC. Use the format in Part 4.</td>
+</tr>
+<tr>
+<td><code>Unbalanced quotes</code></td>
+<td>A quote mark is missing. Retype the pick.</td>
+</tr>
+<tr>
+<td>Anything else</td>
+<td>Read the red <code>ERROR</code> line and the <code>→</code> hint under it. Fix it and run the same command again. It is always safe to re-run.</td>
+</tr>
+</tbody>
+</table>
+<h2>Your tipster checklist</h2>
+<p><strong>Before you tell followers</strong></p>
+<ul>
+<li>☐ Pin a post in your channel explaining how followers can verify picks</li>
+<li>☐ Run <code>bash scripts/05-publish.sh</code> and post the share card</li>
+<li>☐ Send a test pick and confirm the installer printed <strong>VALID</strong></li>
+</ul>
+<p><strong>Every pick</strong></p>
+<ul>
+<li>☐ Send <code>/pick</code> <strong>before</strong> kickoff, never after</li>
+<li>☐ Commit <strong>every</strong> pick, winners and losers</li>
+<li>☐ After the reveal, record the result with <code>/settle &lt;id&gt; win|loss|void|push</code></li>
+</ul>
+<p><strong>Every so often</strong></p>
+<ul>
+<li>☐ Run <code>bash scripts/update.sh</code> (it backs up your database first)</li>
+<li>☐ Never delete channel posts, and never share your token or <code>.env</code></li>
+</ul>
+<hr />
+<h2>Keep it safe</h2>
+<ul>
+<li><strong>Never share</strong> the token or the <code>.env</code> file.</li>
+<li><strong>Never delete posts</strong> from your public channel. The channel <em>is</em> your proof.</li>
+<li>Use <strong>one ledger, in order</strong>. Committing many picks and only showing the winners is visible to anyone who checks the chain.</li>
+<li>Gambling and tipster rules differ by country. Check yours.</li>
+</ul>
+<p><strong>Stuck?</strong> Re-read the step you are on. Every step can be repeated safely.</p><footer>Verifiable Pick Ledger · record-keeping tool, not betting advice.</footer></td></tr></tbody></table></body></html>
