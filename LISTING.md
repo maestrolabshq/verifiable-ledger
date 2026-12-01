@@ -49,15 +49,15 @@ A tool that's honest about its limits fits a product about honesty. Buyers notic
 
 ## Requirements
 
-Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel. Chromium is optional (PDF/PNG only).
+Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel. An always-on host — any small rented server (~US$5–7/mo) or your own always-on PC. This isn't optional: the auto-reveal fires at kickoff whether you're online or not — that's the whole proof. Chromium is optional (PDF/PNG only).
 
-**Running costs:** ~US$5–7/mo on any small rented server — or free on an always-on PC you own. No subscription to us. Ever.
+**No subscription to us. Ever.**
 
-## Price
+## Pricing
 
-**$49** — single licence, lifetime updates on this version. Less than one month of a premium tips subscription. For a record you can point to for years.
+**Minimum $49 — pay more if it's worth more to you.** Single licence, lifetime updates on this version. Less than one month of a premium tips subscription, for a record you can point to for years.
 
-*$99 tier: adds a 30-minute guided setup call.*
+**+$50 setup call:** a booked 30-minute guided install (we get your bot, channel and first pick live together), coordinated via Telegram **@maestro7even**. Answers within a day, not a promise of 24/7 support — you get my help when it counts, on a schedule we agree.
 
 ## Preview images (upload in this order)
 
@@ -66,6 +66,8 @@ Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel
 ## Stay tuned
 
 **Bigger things are coming.** Follow for the next build — transparency tooling for tipsters is just getting started.
+
+**Questions, setup help, or the $50 call:** Telegram **@maestro7even**
 
 ## DISCLAIMER
 
