@@ -1,46 +1,76 @@
 # Gumroad listing copy
 
-**Title:** Verifiable Pick Ledger: prove your tips were never edited (Telegram bot + visual track record)
+**The Tipster Lie Detector — Verifiable Pick Ledger (Telegram bot + visual track record)**
 
-**Tagline:** Lock every pick before kickoff. Reveal it after. Give your followers a ledger they can check themselves.
+*Lock every pick before kickoff. Auto-reveal after. Give your followers proof, not promises.*
 
-**Price:** $49 (single licence). Optional $99 tier with a 30-minute setup call. Use "pay what you want" with a $49 minimum so buyers can tip above it.
-Why $49: it is less than one month of most premium tip subscriptions, and it is the cost of one clean, checkable record you can show for years.
+## The problem
 
-**Description**
-Followers have heard "trust me" a thousand times. This gives them proof instead.
+Every tipster has seen it. The pick loses — and the post quietly disappears. The screenshot "wins" that were edited after the match. The record that's *never* quite verifiable.
 
-Every pick is sealed with a salted SHA-256 fingerprint and posted to your public Telegram channel before kickoff. Telegram stamps the time. At kickoff the bot reveals the pick automatically. Each fingerprint contains the one before it, so deleting or reordering a pick breaks the chain visibly.
+Followers have heard "trust me" a thousand times. **Now you can show them proof instead.**
 
-**The part your followers will actually see**
+## The fix
 
-- A calm, dark, read-only ledger page (one file, works offline, any phone or laptop)
-- It re-checks every fingerprint inside the follower's own browser and shows a green "Chain intact" seal, or a red mark on the exact pick that fails
-- Profit curve, record, units and ROI at a glance; every pick as a timeline card with its proof one tap away
-- A ready-to-post share card (PNG) and a PDF
-- Five Telegram-style how-to slides that teach followers to verify in under a minute
+Every pick is sealed with a salted SHA-256 fingerprint and **posted to your public Telegram channel before kickoff**. Telegram stamps the time — you can't fake it. At kickoff, the bot reveals the pick automatically. Every fingerprint contains the one before it, so deleting or editing *any* pick breaks the chain — **visibly, forever**.
 
-**One command**
-`bash scripts/05-publish.sh` rebuilds everything from your live database. No editing step, nothing to hand-type.
+Deleting a losing pick doesn't hide it anymore. It exposes you.
 
-**What you get**
+That's what keeps the record honest. That's what keeps *you* honest — provably.
 
-- Telegram bot (Python, PostgreSQL): /pick, /verify, /settle, /stats
-- Append-only database with triggers; nothing leaks before reveal
-- Visual ledger, share card, PDF and follower guide generator
-- Standalone verify.py (no dependencies) for the sceptics
-- Guided bash installer, Docker Compose, tests, full README
+## What your followers actually see
 
-**Honest limits (we say so up front, and so should you)**
-Not a blockchain. It proves when a pick was committed and that it was not changed or removed. It does not prove odds were obtainable. Results are entered by you and are labelled self-reported. The channel history is the proof, so never delete posts.
+- A clean, dark, read-only ledger page — one file, works offline, any phone
+- It re-verifies every fingerprint **in their own browser** — green "Chain intact" seal, or a red mark on the exact tampered pick
+- Profit curve, record, units, ROI at a glance — every pick a timeline card with proof one tap away
+- Ready-to-post share card (PNG) + PDF + 5 follower-guide slides that teach verification in under a minute
 
-**Requirements:** Docker, or Python 3.10+ and PostgreSQL. A Telegram bot token and a public channel. Chromium is optional (only for PNG/PDF).
+## One command
 
-**Running costs:** the bot runs on a small rented server (about US$5 to $7 a month, paid to the hosting company, not to you), or on any always-on Ubuntu computer you already own. No subscription for the ledger itself.
+```bash
+bash scripts/05-publish.sh
+```
 
-**Preview images (upload in this order):** listing/6-hero-3d.png (use as the cover), 0-ledger-cover.png, 1-share-card.png, 2-lock.png, 3-reveal.png, 4-red-flags.png, 5-one-command.png. They use clearly labelled sample data.
+Rebuilds the entire ledger from your live database. No editing. Nothing to hand-type. Nothing to fake.
 
-**Before publishing:** Gumroad restricts some gambling-related products. Check the current policy and local laws first. If unsure, describe it as a "verifiable prediction and timestamp ledger" only where that is accurate, and ask Gumroad support.
+## What you get
+
+- Telegram bot (Python + PostgreSQL): `/pick`, `/verify`, `/settle`, `/stats`
+- Append-only database — nothing leaks before reveal, nothing changes after
+- Visual ledger, share card, PDF + follower guide generators
+- Standalone `verify.py` (zero dependencies) — for the skeptics
+- Click-by-click Setup Guide (zero tech skills needed), Docker Compose, tests, full README
+
+## Honest limits — we say it up front
+
+Not a blockchain. It proves **when** a pick was committed and that it was **never changed or removed**. It doesn't prove odds were obtainable. Results are entered by you and labelled self-reported. The channel history is the proof — so never delete posts.
+
+A tool that's honest about its limits fits a product about honesty. Buyers notice.
+
+## Requirements
+
+Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel. Chromium is optional (PDF/PNG only).
+
+**Running costs:** ~US$5–7/mo on any small rented server — or free on an always-on PC you own. No subscription to us. Ever.
+
+## Price
+
+**$49** — single licence, lifetime updates on this version. Less than one month of a premium tips subscription. For a record you can point to for years.
+
+*$99 tier: adds a 30-minute guided setup call.*
+
+## Preview images (upload in this order)
+
+`listing/6-hero-3d.png` (use as the cover), then `0-ledger-cover.png`, `1-share-card.png`, `2-lock.png`, `3-reveal.png`, `4-red-flags.png`, `5-one-command.png`. They use clearly labelled sample data.
+
+## Stay tuned
+
+**Bigger things are coming.** Follow for the next build — transparency tooling for tipsters is just getting started.
 
 ## DISCLAIMER
+
 This is a generic, self-hosted record-keeping tool: it timestamps and hash-chains entries so they can be verified later. The seller does not provide tips, betting advice or financial advice, and does not operate any service you run with it. Gambling and tipster laws vary by jurisdiction, and you, the buyer, are solely responsible for legal compliance. The software is provided "as is" without warranty of any kind.
+
+## Before publishing
+
+Gumroad restricts some gambling-related products. Check the current policy and local laws first. If unsure, describe it as a "verifiable prediction and timestamp ledger" only where that is accurate, and ask Gumroad support.
