@@ -6,3 +6,4 @@ backups/
 .env.bak
 .env.*
 !.env.example
+ledger-demo/
