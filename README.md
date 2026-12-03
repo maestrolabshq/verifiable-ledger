@@ -2,7 +2,7 @@
 
 > **Tipster Lie Detector.** A Telegram bot that seals a pick *before* kickoff — cryptographically — and reveals it *at* kickoff. Every tip lives on a public hash chain. Edits are mathematically impossible. Losses stay up.
 
-> **New here?** [`START-HERE.md`](START-HERE.md) walks you through every click from zero. This page is the technical reference. **Looking for the web app?** That's [`tips-tap-bet`](https://github.com/maestro-7odds/tips-tap-bet) — the full tipping platform built on this engine.
+> **New here?** [`START-HERE.md`](START-HERE.md) walks you through every click from zero. This page is the technical reference. **Looking for the web app?** That's [`tips-tap-bet`](https://github.com/maestrolabshq/tips-tap-bet) — the full tipping platform built on this engine.
 
 **Why it exists:** every tipping "service" on the internet can edit its record after the fact. Delete the losers, inflate the winners, screenshot the survivors. This bot makes that impossible: the commitment hash is posted *before* kickoff, the salt and payload are revealed *at* kickoff, and anyone can recompute `sha256(prev_hash | payload | salt)` with a single Python file.
 

@@ -25,7 +25,7 @@
 
 set -euo pipefail
 
-REPO="git@github.com:maestro-7odds/verifiable-ledger.git"
+REPO="git@github.com:maestrolabshq/verifiable-ledger.git"
 DIR="$HOME/verifiable-ledger"
 
 echo "==> 1/4 Installing Docker + git..."
