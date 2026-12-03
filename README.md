@@ -1,14 +1,25 @@
 # Verifiable Telegram Betting Ledger
 
-> **New to this? Open [`START-HERE.md`](START-HERE.md) (also `docs/Start-Here-Guide.pdf`).** It walks you through every click from zero, with no technical knowledge needed. The rest of this page is the technical reference.
+> **Tipster Lie Detector.** A Telegram bot that seals a pick *before* kickoff — cryptographically — and reveals it *at* kickoff. Every tip lives on a public hash chain. Edits are mathematically impossible. Losses stay up.
 
-A Telegram bot that lets a tipster **commit to a pick before kickoff without revealing it**, then automatically **reveals it at kickoff** so anyone can check it wasn't changed afterwards.
+> **New here?** [`START-HERE.md`](START-HERE.md) walks you through every click from zero. This page is the technical reference. **Looking for the web app?** That's [`tips-tap-bet`](https://github.com/maestro-7odds/tips-tap-bet) — the full tipping platform built on this engine.
 
-Python 3.10+ · python-telegram-bot · PostgreSQL (asyncpg) · SHA-256 commit-reveal with a hash chain.
+**Why it exists:** every tipping "service" on the internet can edit its record after the fact. Delete the losers, inflate the winners, screenshot the survivors. This bot makes that impossible: the commitment hash is posted *before* kickoff, the salt and payload are revealed *at* kickoff, and anyone can recompute `sha256(prev_hash | payload | salt)` with a single Python file.
 
-## Copy-paste install
+**Audit it yourself — that's the whole point:**
+- Append-only SHA-256 hash chain, sealed before kickoff
+- One-file verifier (`verify.py`) — recompute the entire chain from genesis, no trust required
+- Owner-only commit authorization; channel can't see picks early
+- PostgreSQL persistence (asyncpg) · python-telegram-bot · Docker Compose
 
-On Debian, Ubuntu or Kali, this is all you need. It installs Docker if missing, asks for your bot token, channel and user id, starts everything and walks you through a first test pick:
+```bash
+# verify the public ledger of any deployment — no account, no trust, no permission
+python verify.py
+```
+
+## Quick install
+
+On Debian, Ubuntu or Kali:
 
 ```bash
 unzip verifiable-ledger-v4.zip
@@ -16,12 +27,12 @@ cd verifiable-ledger
 bash install.sh
 ```
 
-Prefer to go step by step? Run the scripts one at a time (each is safe to re-run):
+Or step by step (each script is safe to re-run):
 
 ```bash
-bash scripts/01-install-docker.sh   # installs Docker + Compose plugin (skips if present)
-bash scripts/02-configure.sh        # asks for token/channel/admin id, writes .env (chmod 600)
-bash scripts/03-start.sh            # builds, starts, waits until healthy
+bash scripts/01-install-docker.sh   # Docker + Compose plugin (skips if present)
+bash scripts/02-configure.sh         # token/channel/admin id → .env (chmod 600)
+bash scripts/03-start.sh             # builds, starts, waits until healthy
 bash scripts/04-test.sh             # first test pick + verify.py
 ```
 
@@ -30,11 +41,20 @@ Day to day:
 ```bash
 bash scripts/stop.sh                # stop (data kept)
 bash scripts/update.sh              # back up the database, rebuild, restart
-bash scripts/update.sh new-release.zip   # same, first copying files from a newer zip
 docker compose logs -f bot          # watch the logs
 ```
 
-The scripts never print your bot token. Beginners: use `START-HERE.md` / `docs/Start-Here-Guide.pdf`.
+The scripts never print your bot token.
+
+## How the commit-reveal works
+
+1. Tipster sends the pick to the bot (owner-only)
+2. Bot computes `commit = sha256(prev_hash | payload | salt)` with a fresh random salt
+3. Commit hash is posted to the channel **before kickoff** — pick contents hidden
+4. At kickoff, salt + payload are revealed
+5. Anyone runs `verify.py` to recompute the chain — one bit changed anywhere breaks every hash after it
+
+Deleting a loser shifts the sequence and fails instantly. Backdating is impossible — the commitment predates the event. Even the operator can't cheat. That's the product.
 
 ## Publish your visual track record
 
@@ -192,3 +212,13 @@ Send these to the bot in Telegram:
 
 ## DISCLAIMER
 This is a generic, self-hosted record-keeping tool: it timestamps and hash-chains entries so they can be verified later. The seller does not provide tips, betting advice or financial advice, and does not operate any service you run with it. Gambling and tipster laws vary by jurisdiction, and you, the buyer, are solely responsible for legal compliance. The software is provided "as is" without warranty of any kind.
+
+**Source-available, noncommercial** (PolyForm Noncommercial style — see [LICENSE](LICENSE)). Read it, run it, fork it, learn from it for personal and educational use — free and encouraged. Commercial use (running it for a business, or shipping it in a commercial product) needs a [commercial license](https://oddsmaestro.gumroad.com/) — one flat fee, deployment freedom, includes setup support via Telegram.
+
+## Built as part of
+
+**Tips, Tap & Bet** — the complete tipping platform: Liga Profesional 2026 database, margin-killer calculators, voice team lookup, and this ledger at its core. Proof, Not Promises.
+
+## Disclaimer
+
+Educational software. Betting involves risk of loss. 18+ only where legal. No sponsored tips — the ledger would record the broken promise.

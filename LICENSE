@@ -1,16 +1,76 @@
-COMMERCIAL SOFTWARE LICENCE (SINGLE USER)
+SOURCE-AVAILABLE LICENSE (NONCOMMERCIAL) — based on PolyForm Noncommercial 1.1.0
 
-Copyright (c) 2026 MAESTRO LABS. All rights reserved.
+Copyright (c) 2026 Maestro Labs · github.com/maestro-7odds
 
-1. Grant. The licensor grants the purchaser a non-exclusive, non-transferable licence to use and modify this software for the purchaser's own projects, on \[ONE\] deployment(s) operated by the purchaser.
+NOTICE
+======
 
-2. Restrictions. The purchaser may not resell, redistribute, sublicense or publish the source code or derivatives of it as a competing product, or share it with third parties.
+Acceptance
+----------
+In order to get any license under these terms, you must agree
+to them as both strict obligations and conditions to all your
+licenses.
 
-3. Ownership. The licensor retains all rights in the software.
+Copyright
+---------
+Each contributor licenses you to do everything with this
+software which would otherwise infringe that contributor's
+copyright in it.
 
-4. No warranty. The software is provided "as is", without warranty of any kind, express or implied. To the maximum extent permitted by law, the licensor is not liable for any damages, including losses arising from betting activity, lost data or regulatory non-compliance.
+Noncommercial Purposes
+----------------------
+Any noncommercial purpose is a permitted purpose.
 
-5. Legal compliance. The purchaser is solely responsible for complying with all laws applicable to their use, including gambling, tipster, advertising and consumer-protection laws, which vary by jurisdiction. The licensor does not provide tips, betting advice or financial advice, and does not operate or supervise any service run with the software.
+Personal Use
+------------
+Personal use for research, hobby, recreational, and educational
+purposes is always a permitted purpose.
 
-6. Termination. The licence terminates automatically on breach.
+Commercial Purposes
+-------------------
+A commercial purpose is anything other than a noncommercial
+purpose. Running a business, producing content for compensation,
+or providing services for compensation are commercial purposes.
 
+Commercial use, self-hosting on behalf of a business, or
+inclusion in a commercial product requires a separate commercial
+license. Commercial licenses and paid setup support are
+available at: https://oddsmaestro.gumroad.com/
+
+Notices
+-------
+You must ensure that anyone who gets a copy of any part of this
+software from you also gets a copy of these terms or the URL for
+them above.
+
+No Other Rights
+---------------
+These terms do not allow you to hold the Licensor liable or grant
+trademark rights, or authorize use of the Licensor's trademarks
+except as required for reasonable and customary use in describing
+the origin of this software.
+
+Patent License
+--------------
+The Licensor grants you a patent license for contributions that
+the Licensor can license, solely for noncommercial use as
+permitted by this license.
+
+Farewell
+--------
+This software comes "as is", with no warranties, guarantees, or
+conditions of any kind, express or implied. The Licensor is not
+liable for any damages arising from use of this software. You may
+not use this software or its outputs to violate any law or
+regulation, including gambling regulations in jurisdictions where
+betting is illegal.
+
+
+THE SHORT VERSION
+=================
+- Read it, run it, fork it, learn from it, extend it for personal
+  or educational projects — all free, all encouraged.
+- Star the repo, report issues, open pull requests.
+- Selling it, running it for a business, or shipping it inside a
+  commercial product? Get the commercial license:
+  https://oddsmaestro.gumroad.com/
