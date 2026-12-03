@@ -57,7 +57,7 @@ Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel
 
 **Minimum $49 — pay more if it's worth more to you.** Single licence, lifetime updates on this version. Less than one month of a premium tips subscription, for a record you can point to for years.
 
-**+$50 setup call:** a booked 30-minute guided install (we get your bot, channel and first pick live together), coordinated via Telegram **@maestro7even**. Answers within a day, not a promise of 24/7 support — you get my help when it counts, on a schedule we agree.
+**+$50 setup call:** a booked 30-minute guided install (we get your bot, channel and first pick live together), coordinated via Telegram **@maestrolabshq**. Answers within a day, not a promise of 24/7 support — you get my help when it counts, on a schedule we agree.
 
 ## Preview images (upload in this order)
 
@@ -67,7 +67,7 @@ Docker (or Python 3.10+ / PostgreSQL). A Telegram bot token and a public channel
 
 **Bigger things are coming.** Follow for the next build — transparency tooling for tipsters is just getting started.
 
-**Questions, setup help, or the $50 call:** Telegram **@maestro7even**
+**Questions, setup help, or the $50 call:** Telegram **@maestrolabshq**
 
 ## DISCLAIMER
 
