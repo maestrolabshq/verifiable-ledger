@@ -210,7 +210,8 @@ async function verifyAll(){
   let expect=GENESIS;const out=[];
   for(const e of E){
     const r={link:e.prev_hash===expect,hash:null};
-    if(e.payload&&e.salt)r.hash=(await commit(e.payload,e.salt,e.prev_hash))===e.hash;
+    if(e.payload!=null&&e.salt)r.hash=(await commit(e.payload,e.salt,e.prev_hash))===e.hash;
+    else if(e.status==="revealed")r.hash=false;
     out.push(r);expect=e.hash;
   }
   return out;
@@ -276,11 +277,13 @@ function card(e,r,i){
   if(p){
     body=`<div class="fix">${esc(p.fixture)}</div><div class="sel"><span>${esc(p.market)} ·</span> ${esc(p.selection)}</div>
      <div class="facts"><div><label>Odds</label><span>${(+p.odds).toFixed(2)}</span></div><div><label>Stake</label><span>${(+p.stake_units).toFixed(2)}u</span></div><div><label>Kickoff</label><span class="small">${fmt(e.kickoff_at)}</span></div></div>`;
-    vl=r.hash===false?`<div class="vline bad">${ICON.x}Fingerprint does NOT match. This pick was altered.</div>`
-      :`<div class="vline ok">${ICON.check}Matches the fingerprint locked${e.committed_at?" on "+fmt(e.committed_at):""}</div>`;
+    vl=r.hash===false?`<div class="vline bad">${ICON.x}Fingerprint check failed or reveal proof is missing.</div>`
+      :r.hash===true?`<div class="vline ok">${ICON.check}Matches the fingerprint locked${e.committed_at?" on "+fmt(e.committed_at):""}</div>`
+      :`<div class="vline lock">${ICON.lock}Fingerprint not checked: proof is incomplete.</div>`;
   }else{
     body=`<div class="fix">Pick #${e.id} · sealed</div><div class="sel"><span>Details appear at kickoff:</span> ${fmt(e.kickoff_at)}</div><div class="veil"><i style="width:34%"></i><i style="width:22%"></i><i style="width:14%"></i></div>`;
-    vl=`<div class="vline lock">${ICON.lock}Locked${e.committed_at?" on "+fmt(e.committed_at):""}. Only the fingerprint is public.</div>`;
+    vl=r.hash===false?`<div class="vline bad">${ICON.x}Reveal proof is missing.</div>`
+      :`<div class="vline lock">${ICON.lock}Locked${e.committed_at?" on "+fmt(e.committed_at):""}. Only the fingerprint is public.</div>`;
   }
   if(r.link===false)vl+=`<div class="vline bad">${ICON.x}Chain link broken: a pick before this one was removed or reordered.</div>`;
   const proof=`<dl class="proof"><dt>Fingerprint</dt><dd>${e.hash}</dd><dt>Previous</dt><dd>${e.prev_hash}</dd>`+

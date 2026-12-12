@@ -168,7 +168,7 @@ python bot.py
 | `ADMIN_IDS` | Comma-separated Telegram user ids; may commit and settle any pick |
 | `ALLOWED_USER_IDS` | Comma-separated ids allowed to commit and settle their own picks |
 | `DB_USER` `DB_PASS` `DB_NAME` `DB_HOST` `DB_PORT` | PostgreSQL connection |
-| `REVEAL_INTERVAL_SECONDS` | Reveal worker poll interval (default 30) |
+| `REVEAL_INTERVAL_SECONDS` | Reveal worker poll interval in seconds (default 30, minimum 5) |
 
 If both user lists are empty, nobody can commit (deny by default).
 
@@ -183,8 +183,14 @@ If both user lists are empty, nobody can commit (deny by default).
 
 ```bash
 python verify.py --payload '{"fixture":"..."}' --salt <hex> --prev <prev_hash> --hash <hash>
-python verify.py --chain export.json     # list of {id, prev_hash, hash, payload?, salt?}
+python verify.py --chain export.json     # list of {id, prev_hash, hash, status?, payload?, salt?}
 ```
+
+The chain summary distinguishes recomputed entries from link-only entries. A revealed
+entry without its payload or salt fails verification, provided the export includes
+its `status`; exports without status cannot establish that a proof is missing.
+Compare hashes against the public channel: an internally consistent export alone
+does not prove when a pick was committed or that the full history is present.
 
 ## Using the bot
 

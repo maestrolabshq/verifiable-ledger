@@ -42,5 +42,7 @@ def verify_chain(entries: list) -> list:
             recomputed = commitment_hash(e["payload"], bytes.fromhex(e["salt"]), e["prev_hash"])
             if recomputed != e["hash"]:
                 problems.append(f"#{e['id']}: hash does not match payload+salt (edited pick?)")
+        elif e.get("status") == "revealed":
+            problems.append(f"#{e['id']}: marked revealed but payload/salt missing")
         expected_prev = e["hash"]
     return problems

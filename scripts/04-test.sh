@@ -50,7 +50,7 @@ cat <<EOF
 
   3. Your channel should immediately show a 🔒 "committed" post with a hash.
      The details stay sealed.
-  4. After the kickoff time (~8 minutes, plus up to 30 s) the bot posts a
+  4. After kickoff and the configured polling interval, the bot posts a
      🔓 "revealed" message with the payload and salt.
 
 EOF
@@ -62,31 +62,47 @@ fi
 step "Part C: verify the reveal"
 cat <<EOF
   Copy the whole 🔓 reveal message from your channel and paste it below.
-  Press Enter on an empty line when finished.
+  Then type END on a line by itself and press Enter.
 EOF
 LINES=()
+finished=0
 while IFS= read -r line; do
-  [[ -z "$line" ]] && break
+  if [[ "$line" == "END" ]]; then finished=1; break; fi
   LINES+=("$line")
 done
+[[ $finished -eq 1 ]] || die "Paste was not finished." "End the pasted message with END on its own line."
 [[ ${#LINES[@]} -gt 0 ]] || die "Nothing was pasted." "Run this script again after copying the reveal message."
 
 PARSED="$(printf '%s\n' "${LINES[@]}" | python3 -c '
 import sys, re, json
 t = sys.stdin.read()
-def g(k):
-    m = re.search(r"^\s*" + k + r":\s*(.+?)\s*$", t, re.M)
-    return m.group(1) if m else ""
-d = {"payload": g("Payload"), "salt": g("Salt"), "prev": g("Prev"), "hash": g("Hash")}
-if not all(d.values()):
+salt = re.search(r"^[ \t]*Salt:[ \t]*([0-9a-fA-F]+)[ \t]*$", t, re.M)
+payload = re.search(r"^[ \t]*Payload:[ \t]*", t, re.M)
+if not salt or not payload:
     sys.exit(1)
-json.loads(d["payload"])
-print(json.dumps(d))
-' 2>/dev/null)" || die "Could not find Payload / Salt / Prev / Hash lines in what you pasted." \
+try:
+    value, _ = json.JSONDecoder().raw_decode(t[payload.end():].lstrip())
+    bytes.fromhex(salt.group(1))
+except ValueError:
+    sys.exit(1)
+if not isinstance(value, dict):
+    sys.exit(1)
+print(json.dumps({"payload": value, "salt": salt.group(1)}))
+' 2>/dev/null)" || die "Could not find a valid JSON payload and hex salt in what you pasted." \
     "Paste the full reveal message that starts with 'Pick #N revealed'."
 
-get() { printf '%s' "$PARSED" | python3 -c 'import sys,json;print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
-if python3 "$VERIFY" --payload "$(get payload)" --salt "$(get salt)" --prev "$(get prev)" --hash "$(get hash)"; then
+info "For this pick, get Prev hash from /verify <id> (or the previous channel commitment)."
+ask "Previous hash (64 hex characters)"
+PREV="$REPLY"
+info "Get Hash from the original committed message in the public channel."
+ask "Committed hash (64 hex characters)"
+HASH="$REPLY"
+[[ "$PREV" =~ ^[0-9a-f]{64}$ && "$HASH" =~ ^[0-9a-f]{64}$ ]] \
+  || die "Hashes must each be 64 lowercase hexadecimal characters."
+
+PAYLOAD="$(printf '%s' "$PARSED" | python3 -c 'import sys,json;print(json.dumps(json.load(sys.stdin)["payload"]))')"
+SALT="$(printf '%s' "$PARSED" | python3 -c 'import sys,json;print(json.load(sys.stdin)["salt"])')"
+if python3 "$VERIFY" --payload "$PAYLOAD" --salt "$SALT" --prev "$PREV" --hash "$HASH"; then
   echo
   ok "${GREEN}VALID${RESET} - the revealed pick matches the hash committed earlier."
   info "Anyone can repeat this check with verify.py; that is your proof."

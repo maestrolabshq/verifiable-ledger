@@ -2,8 +2,11 @@ import json
 import os
 import subprocess
 import sys
+import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -69,6 +72,143 @@ def test_cli_roundtrip():
     assert subprocess.run(cmd, capture_output=True).returncode == 0
     cmd[-1] = "0" * 64
     assert subprocess.run(cmd, capture_output=True).returncode == 1
+
+
+@pytest.mark.parametrize("missing", ["payload", "salt"])
+def test_missing_revealed_proof_fails_all_python_checkers(missing):
+    entry = {**make_chain(1)[0], "status": "revealed", missing: None}
+    assert v.check_chain([entry])
+    assert c.verify_chain([entry])
+    assert r.check([entry])[1] == 1
+    entry["status"] = "committed"
+    assert not v.check_chain([entry])
+    assert not c.verify_chain([entry])
+    assert r.check([entry])[1] == 0
+
+
+def test_chain_cli_counts_link_only_entries(tmp_path):
+    first, second = make_chain(2)
+    second.update(status="committed", payload=None, salt=None)
+    path = tmp_path / "chain.json"
+    path.write_text(json.dumps([first, second]))
+    cmd = [sys.executable, os.path.join(os.path.dirname(__file__), "..", "verify.py"), "--chain", str(path)]
+    result = subprocess.run(cmd, text=True, capture_output=True)
+    assert result.returncode == 0 and "1 recomputed" in result.stdout and "1 link-only" in result.stdout
+    second["status"] = "revealed"
+    path.write_text(json.dumps([first, second]))
+    assert subprocess.run(cmd, capture_output=True).returncode == 1
+    second.pop("status")
+    path.write_text(json.dumps([second | {"prev_hash": c.GENESIS_HASH}]))
+    result = subprocess.run(cmd, text=True, capture_output=True)
+    assert result.returncode == 0 and "No pick content was verified" in result.stdout
+
+
+@pytest.mark.parametrize("tamper", [False, True])
+def test_interactive_verification_accepts_multiline_reveal(tamper):
+    entry = make_chain(1)[0]
+    payload = entry["payload"] | ({"odds": "9.99"} if tamper else {})
+    reveal = (f"🔓 Pick #1 revealed\n\nSalt: {entry['salt']}\n\nPayload:\n"
+              f"{json.dumps(payload, indent=2)}\n\nVerify: instructions\n")
+    inputs = f"y\n{reveal}END\n{entry['prev_hash']}\n{entry['hash']}\n"
+    path = os.path.join(os.path.dirname(__file__), "..", "scripts", "04-test.sh")
+    result = subprocess.run(["bash", path], input=inputs, text=True, capture_output=True)
+    assert result.returncode == int(tamper), result.stdout + result.stderr
+    assert ("MISMATCH" if tamper else "VALID") in result.stdout + result.stderr
+
+
+def test_interactive_verification_rejects_unterminated_paste():
+    path = os.path.join(os.path.dirname(__file__), "..", "scripts", "04-test.sh")
+    result = subprocess.run(["bash", path], input="y\npartial reveal\n", text=True, capture_output=True)
+    assert result.returncode != 0 and "not finished" in result.stderr
+
+
+@pytest.mark.parametrize("user_id,admin_ids,allowed", [(1, "", True), (2, "2", True), (3, "2", False)])
+def test_settle_owner_admin_or_other(monkeypatch, user_id, admin_ids, allowed):
+    import bot
+    monkeypatch.setenv("ADMIN_IDS", admin_ids)
+    owner = {"telegram_user_id": 1, "status": "revealed", "result": None}
+    monkeypatch.setattr(bot.db, "get_pick_owner", AsyncMock(return_value=owner))
+    settle = AsyncMock(return_value=True)
+    monkeypatch.setattr(bot.db, "settle", settle)
+    reply = AsyncMock()
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=user_id), message=SimpleNamespace(reply_text=reply))
+    asyncio.run(bot.settle(update, SimpleNamespace(args=["1", "win"])))
+    assert settle.await_count == int(allowed)
+    assert ("settled as win" if allowed else "Only the tipster") in reply.await_args.args[0]
+
+
+def test_settle_rejects_unrevealed_and_already_settled(monkeypatch):
+    import bot
+    monkeypatch.setenv("ADMIN_IDS", "2")
+    owner = {"telegram_user_id": 1, "status": "committed", "result": None}
+    monkeypatch.setattr(bot.db, "get_pick_owner", AsyncMock(return_value=owner))
+    settle = AsyncMock(return_value=True)
+    monkeypatch.setattr(bot.db, "settle", settle)
+    reply = AsyncMock()
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=2), message=SimpleNamespace(reply_text=reply))
+    asyncio.run(bot.settle(update, SimpleNamespace(args=["1", "win"])))
+    assert "not been revealed" in reply.await_args.args[0]
+    owner.update(status="revealed", result="loss")
+    asyncio.run(bot.settle(update, SimpleNamespace(args=["1", "win"])))
+    assert "already settled" in reply.await_args.args[0]
+    settle.assert_not_awaited()
+
+
+@pytest.mark.parametrize("args,expected,scope", [([], 42, "your picks"), (["all"], None, "all tipsters")])
+def test_stats_scope(monkeypatch, args, expected, scope):
+    import bot
+    rows = AsyncMock(return_value=[("win", "2", "1")])
+    monkeypatch.setattr(bot.db, "settled_rows", rows)
+    reply = AsyncMock()
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=42), message=SimpleNamespace(reply_text=reply))
+    asyncio.run(bot.stats(update, SimpleNamespace(args=args)))
+    rows.assert_awaited_once_with(expected)
+    assert scope in reply.await_args.args[0]
+
+
+def test_stats_empty_personal_scope(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot.db, "settled_rows", AsyncMock(return_value=[]))
+    reply = AsyncMock()
+    update = SimpleNamespace(effective_user=SimpleNamespace(id=42), message=SimpleNamespace(reply_text=reply))
+    asyncio.run(bot.stats(update, SimpleNamespace(args=[])))
+    assert "You have no settled picks" in reply.await_args.args[0]
+    assert "/stats all" in reply.await_args.args[0]
+
+
+@pytest.mark.parametrize("raw,expected", [("", 30), ("3", 5), ("12.5", 12.5), ("bad", 30), ("nan", 30), ("inf", 30)])
+def test_reveal_interval(monkeypatch, raw, expected):
+    import bot
+    monkeypatch.setenv("REVEAL_INTERVAL_SECONDS", raw)
+    assert bot._reveal_interval() == expected
+
+
+def test_reveal_worker_posts_before_marking_and_uses_interval(monkeypatch):
+    import bot
+    monkeypatch.setenv("CHANNEL_ID", "@ledger")
+    monkeypatch.setenv("REVEAL_INTERVAL_SECONDS", "7")
+    events = []
+    entry = make_chain(1)[0]
+    row = {"id": 1, "payload": json.dumps(entry["payload"]), "salt_hex": entry["salt"]}
+    monkeypatch.setattr(bot.db, "due_picks", AsyncMock(return_value=[row]))
+
+    async def send_message(**kwargs):
+        events.append(("send", kwargs))
+
+    async def mark_revealed(pick_id):
+        events.append(("mark", pick_id))
+
+    async def sleep(interval):
+        events.append(("sleep", interval))
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(bot.db, "mark_revealed", mark_revealed)
+    monkeypatch.setattr(bot.asyncio, "sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(bot.reveal_worker(SimpleNamespace(send_message=send_message)))
+    assert [event[0] for event in events] == ["send", "mark", "sleep"]
+    assert events[0][1]["chat_id"] == "@ledger" and entry["salt"] in events[0][1]["text"]
+    assert events[1][1] == 1 and events[2][1] == 7
 
 
 GOOD = '"Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z'
@@ -149,9 +289,10 @@ def test_browser_verifier_matches_python(tmp_path):
     data = html.split('type="application/json">')[1].split("</script>")[0]
     js = ("const document={getElementById:()=>({textContent:%s})};" % json.dumps(data)) + script + \
          "(async()=>{const a=await verifyAll();E[0].payload.odds='9';const b=await verifyAll();" \
-         "console.log(JSON.stringify([a.every(x=>x.link&&x.hash!==false),b[0].hash,sha256Fallback(new TextEncoder().encode('abc'))]))})()"
+         "E[1].payload=null;const missingPayload=await verifyAll();E[2].salt=null;const missingSalt=await verifyAll();" \
+         "console.log(JSON.stringify([a.every(x=>x.link&&x.hash!==false),b[0].hash,missingPayload[1].hash,missingSalt[2].hash,sha256Fallback(new TextEncoder().encode('abc'))]))})()"
     (tmp_path / "t.js").write_text(js)
     out = subprocess.run(["node", str(tmp_path / "t.js")], capture_output=True, text=True, check=True).stdout
-    ok, tampered, fb = json.loads(out)
-    assert ok is True and tampered is False
+    ok, tampered, missing_payload, missing_salt, fb = json.loads(out)
+    assert ok is True and tampered is False and missing_payload is False and missing_salt is False
     assert fb == __import__("hashlib").sha256(b"abc").hexdigest()

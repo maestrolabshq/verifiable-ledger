@@ -4,17 +4,17 @@ Commands: /start, /pick, /verify, /settle, /stats.
 Commit-reveal: /pick seals a pick (hash anchored in the public channel),
 the reveal worker posts payload + salt at kickoff, /settle records the result.
 """
+import asyncio
 import json
 import logging
+import math
 import os
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
-from canonical import GENESIS_HASH
 from db import db
 from parsing import PickError, parse_pick
 from stats import compute_stats
@@ -61,6 +61,17 @@ def _channel_id() -> str:
     return (os.getenv("CHANNEL_ID") or "").strip()
 
 
+def _reveal_interval() -> float:
+    try:
+        interval = float(os.getenv("REVEAL_INTERVAL_SECONDS") or 30)
+        if math.isfinite(interval):
+            return max(5.0, interval)
+    except ValueError:
+        pass
+    logger.warning("Invalid REVEAL_INTERVAL_SECONDS; using 30 seconds")
+    return 30.0
+
+
 def _utc(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -78,7 +89,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         '  e.g. /pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z\n'
         "/verify [pick id] - show the cryptographic proof\n"
         "/settle <pick id> <win|loss|void|push> - record the result\n"
-        "/stats - units, record and ROI"
+        "/stats - your record and ROI (/stats all for the whole ledger)"
     )
 
 
@@ -183,6 +194,8 @@ async def verify(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def settle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
+    if user is None:
+        return
     if not context.args or len(context.args) != 2:
         await update.message.reply_text(
             "Usage: /settle <pick id> <win|loss|void|push>"
@@ -203,8 +216,12 @@ async def settle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not owner:
             await update.message.reply_text(f"Pick #{pick_id} not found.")
             return
-        if owner["telegram_user_id"] != user.id:
-            await update.message.reply_text("⛔ Only the tipster who made this pick can settle it.")
+        is_owner = owner["telegram_user_id"] == user.id
+        is_admin = user.id in _id_set("ADMIN_IDS")
+        if not (is_owner or is_admin):
+            await update.message.reply_text(
+                "⛔ Only the tipster who made this pick, or a ledger admin, can settle it."
+            )
             return
         if owner["status"] != "revealed":
             await update.message.reply_text("This pick has not been revealed yet.")
@@ -219,12 +236,18 @@ async def settle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.exception("settle failed")
         await update.message.reply_text(f"Error: {e}")
         return
+    logger.info("pick #%s settled as %s by user %s (%s)",
+                pick_id, outcome, user.id, "owner" if is_owner else "admin")
     await update.message.reply_text(f"📝 Pick #{pick_id} settled as {outcome}. See /stats.")
 
 
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if user is None:
+        return
+    show_all = bool(context.args) and context.args[0].lower() == "all"
     try:
-        rows = await db.settled_rows()
+        rows = await db.settled_rows(None if show_all else user.id)
         s = compute_stats(rows)
     except Exception as e:
         logger.exception("stats failed")
@@ -232,12 +255,18 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     total = s["wins"] + s["losses"] + s["voids"]
     if not total:
-        await update.message.reply_text("No settled picks yet. Settle with /settle first.")
+        if show_all:
+            await update.message.reply_text("No settled picks yet. Settle with /settle first.")
+        else:
+            await update.message.reply_text(
+                "You have no settled picks yet. Settle with /settle first, "
+                "or use /stats all for the whole ledger."
+            )
         return
     units = s["units"]
     emoji = "📈" if units >= 0 else "📉"
     await update.message.reply_text(
-        f"{emoji} Track record ({total} settled picks)\n"
+        f"{emoji} Track record - {'all tipsters' if show_all else 'your picks'} ({total} settled picks)\n"
         f"Wins: {s['wins']}  Losses: {s['losses']}  Void/push: {s['voids']}\n"
         f"Staked: {s['staked']} units\n"
         f"P/L: {units:+} units\n"
@@ -252,7 +281,8 @@ async def reveal_worker(bot_obj):
     """Posts payload + salt to the channel once kickoff passes, then marks
     the pick revealed. Posting happens BEFORE marking: a crash in between
     can duplicate a channel post on retry, but never loses the proof."""
-    logger.info("reveal worker running")
+    interval = _reveal_interval()
+    logger.info("reveal worker running (every %ss)", interval)
     while True:
         try:
             for row in await db.due_picks():
@@ -260,7 +290,6 @@ async def reveal_worker(bot_obj):
                 try:
                     payload = json.loads(row["payload"]) if isinstance(row["payload"], str) else row["payload"]
                     salt_hex = row["salt_hex"]
-                    prev = row["prev_hash"] or GENESIS_HASH
                     pretty = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False)
                     await bot_obj.send_message(
                         chat_id=_channel_id(),
@@ -280,12 +309,11 @@ async def reveal_worker(bot_obj):
                     logger.exception("could not reveal pick #%s (will retry)", pick_id)
         except Exception:
             logger.exception("reveal sweep failed")
-        await __import__("asyncio").sleep(20)
+        await asyncio.sleep(interval)
 
 
 async def post_init(application):
     await db.connect()
-    import asyncio
     # Plain asyncio task (created once the loop is running): avoids the
     # PTBUserWarning from Application.create_task during post_init and needs
     # no extra dependency. Keep a reference so it is never garbage-collected.

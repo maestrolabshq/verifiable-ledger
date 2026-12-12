@@ -3,11 +3,12 @@
 
 Single pick:
   python verify.py --payload '{"fixture":"..."}' --salt <hex> --prev <prev_hash> --hash <hash>
-Whole chain (JSON list of {id, prev_hash, hash, payload?, salt?}):
+Whole chain (JSON list of {id, prev_hash, hash, status?, payload?, salt?}):
   python verify.py --chain export.json
 
 Hash = sha256( prev_hash_hex | canonical_json(payload) | salt_bytes )
 canonical_json = sorted keys, separators (',', ':'), ASCII-escaped.
+Entries without payload and salt are checked for their link only.
 """
 import argparse
 import hashlib
@@ -24,14 +25,20 @@ def compute(payload, salt_hex, prev):
     return h.hexdigest()
 
 
+def has_proof(e):
+    return e.get("payload") is not None and bool(e.get("salt"))
+
+
 def check_chain(entries):
     problems, prev = [], GENESIS
     for e in entries:
         if e["prev_hash"] != prev:
             problems.append(f"#{e['id']}: broken link (a pick was removed or reordered)")
-        if e.get("payload") is not None and e.get("salt"):
+        if has_proof(e):
             if compute(e["payload"], e["salt"], e["prev_hash"]) != e["hash"]:
                 problems.append(f"#{e['id']}: hash mismatch (pick was altered)")
+        elif e.get("status") == "revealed":
+            problems.append(f"#{e['id']}: marked revealed but payload/salt missing (cannot be checked)")
         prev = e["hash"]
     return problems
 
@@ -46,10 +53,20 @@ def main():
     a = p.parse_args()
 
     if a.chain:
-        with open(a.chain) as f:
-            problems = check_chain(json.load(f))
-        print("\n".join(problems) if problems else "OK: chain is consistent")
-        return 1 if problems else 0
+        with open(a.chain, encoding="utf-8") as f:
+            entries = json.load(f)
+        problems = check_chain(entries)
+        if problems:
+            print("\n".join(problems))
+            return 1
+        proven = sum(1 for e in entries if has_proof(e))
+        sealed = len(entries) - proven
+        print(f"OK: chain is consistent ({len(entries)} entries: "
+              f"{proven} recomputed from payload+salt, {sealed} link-only)")
+        if entries and proven == 0:
+            print("NOTE: no entry carried payload and salt, so only the links were "
+                  "checked. No pick content was verified.")
+        return 0
     if not (a.payload and a.salt and a.hash):
         p.error("--payload, --salt and --hash are required (or use --chain)")
     got = compute(json.loads(a.payload), a.salt, a.prev)
