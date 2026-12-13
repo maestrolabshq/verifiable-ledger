@@ -3,6 +3,9 @@ ALTER TABLE picks ADD COLUMN IF NOT EXISTS anchored_at TIMESTAMPTZ;
 UPDATE picks SET anchored_at = committed_at
  WHERE channel_message_id IS NOT NULL AND anchored_at IS NULL;
 
+-- ledger_public (from an earlier hand-applied v5 on some databases) depends
+-- on the old reveal_lag_seconds column; drop it first. 005 recreates the view.
+DROP VIEW IF EXISTS ledger_public;
 ALTER TABLE picks DROP COLUMN IF EXISTS reveal_lag_seconds;
 ALTER TABLE picks ADD COLUMN reveal_lag_seconds INTEGER GENERATED ALWAYS AS (
     CASE WHEN revealed_at IS NOT NULL
