@@ -1,0 +1,21 @@
+# fly.toml — reveal worker machine (verifiable-ledger)
+# Same image, different command: runs bot.py, which hosts the reveal worker +
+# reconciliation + Telegram polling. Separate machine so a hung API deploy
+# never delays a kickoff reveal.
+app = "verifiable-ledger-bot"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DB_HOST = "verifiable-ledger-db.flycast"
+  DB_PORT = "5432"
+  DB_NAME = "soccer_ledger"
+  DB_USER = "ledger_admin"
+
+# No http_service — this machine talks to Telegram outbound only.
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

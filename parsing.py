@@ -16,10 +16,14 @@ class PickError(ValueError):
     pass
 
 
+_LIMITS = {"fixture": 140, "market": 50, "selection": 80}
+
+
 def _text(value: str, name: str) -> str:
     value = " ".join(value.split())
-    if not value or len(value) > 50:
-        raise PickError(f"{name} must be 1-50 characters.")
+    limit = _LIMITS.get(name, 50)
+    if not value or len(value) > limit:
+        raise PickError(f"{name} must be 1-{limit} characters.")
     if any(ord(c) < 32 for c in value):
         raise PickError(f"{name} contains invalid characters.")
     return value

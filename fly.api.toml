@@ -1,0 +1,30 @@
+# fly.toml — API + outbox machine (verifiable-ledger)
+# Region syd (Sydney): closest Fly region to Australia; your punters and your
+# Telegram bot both live there timezone-wise.
+app = "verifiable-ledger-api"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile.api"
+
+[env]
+  DB_HOST = "verifiable-ledger-db.flycast"
+  DB_PORT = "5432"
+  DB_NAME = "soccer_ledger"
+  DB_USER = "ledger_admin"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"     # the outbox must not sleep
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 40
+    hard_limit = 60
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

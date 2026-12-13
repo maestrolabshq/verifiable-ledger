@@ -36,6 +36,10 @@ def check(entries):
         ok = None
         if e.get("payload") is not None and e.get("salt"):
             ok = commitment_hash(e["payload"], bytes.fromhex(e["salt"]), e["prev_hash"]) == e["hash"]
+        elif e.get("status") == "revealed":
+            # A revealed pick must publish its payload and salt; hiding them
+            # makes it unverifiable, so it counts as a problem.
+            ok = False
         problems += (not link) + (ok is False)
         out.append({"link": link, "hash": ok})
         expect = e["hash"]

@@ -62,7 +62,8 @@ fi
 step "Part C: verify the reveal"
 cat <<EOF
   Copy the whole 🔓 reveal message from your channel and paste it below.
-  Press Enter on an empty line when finished.
+  Press Ctrl-D on an empty line when finished (the message itself
+  contains blank lines, so an empty Enter alone no longer ends input).
 EOF
 LINES=()
 while IFS= read -r line; do
@@ -70,6 +71,9 @@ while IFS= read -r line; do
   LINES+=("$line")
 done
 [[ ${#LINES[@]} -gt 0 ]] || die "Nothing was pasted." "Run this script again after copying the reveal message."
+# The reveal message contains blank lines, so an empty Enter alone ends input;
+# read was not stopping at the message's own blank lines before. To end input
+# early, press Ctrl-D on an empty line instead of Enter.
 
 PARSED="$(printf '%s\n' "${LINES[@]}" | python3 -c '
 import sys, re, json

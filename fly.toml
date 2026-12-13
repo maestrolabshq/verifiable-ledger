@@ -1,0 +1,28 @@
+# fly.toml — API + outbox machine for the verifiable-ledger.
+# Region syd = Sydney (closest to AU; UK games' reveals just post on schedule).
+app = "vl-api"
+primary_region = "syd"
+
+[build]
+  dockerfile = "Dockerfile.fly"
+
+[env]
+  DB_HOST = "vl-db.internal"
+  DB_PORT = "5432"
+  ROLE = "api"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
