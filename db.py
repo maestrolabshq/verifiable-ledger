@@ -48,20 +48,15 @@ class Database:
                 telegram_user_id, handle,
             )
 
-    async def commit_pick(self, tipster_id: int, handle: str, draft: dict, idem=None,
-                          anchor=None) -> dict:
+    async def commit_pick(self, tipster_id: int, handle: str, draft: dict, idem=None) -> dict:
         """Commit a pick onto the global hash chain.
 
-        Two phases so the channel and the DB can never disagree:
-
-        Phase 1 (its own transaction): insert a durable `pending` row with the
-        salt, chaining from the last ANCHORED hash (i.e. any committed/revealed
-        pick — never another pending row). The row survives any later failure.
-
-        Phase 2 (its own transaction): post the anchor to the public channel,
-        then stamp the row `committed` with the final hash and message id. If
-        the bot dies mid-phase-2, startup reconciliation repairs the row —
-        the channel never holds an orphaned hash."""
+        Single atomic transaction: the pick is inserted as `committed` and
+        its api-idempotency row (if any) is written in the same transaction.
+        The worker owns anchoring to the channel — a row that is `committed`
+        but not yet anchored is simply queued (pending_anchors), so a crash
+        between commit and anchor can only delay the public post, never
+        desync the chain or lose the pick."""
         salt = new_salt()
         kickoff = draft["kickoff"]
         payload = pick_payload(
@@ -74,13 +69,10 @@ class Database:
             kickoff_utc=kickoff.strftime("%Y-%m-%dT%H:%M:%SZ"),
         )
 
-        # ---- Phase 1: durable pending row ----------------------------------
-        # The advisory lock is held ONLY for the insert. No network I/O ever
-        # happens under it: the anchor post is a separate phase, so a slow
-        # Telegram round-trip can never stall other writers or hog the pool.
+        # Serialise writers so the chain has a single, well-defined tip.
+        # Chaining decision (prev) and insert happen under one advisory lock.
         async with self.pool.acquire() as conn:
             async with conn.transaction():
-                # Serialise writers so the chain has a single, well-defined tip.
                 await conn.execute("SELECT pg_advisory_xact_lock(727001)")
                 prev = await conn.fetchval(chain_tip_query()) or GENESIS_HASH
                 c_hash = commitment_hash(payload, salt, prev)
@@ -89,40 +81,19 @@ class Database:
                     INSERT INTO picks (tipster_id, fixture, market, selection, odds, stake_units,
                                        kickoff_at, commit_salt, prev_hash, commitment_hash, payload,
                                        status)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending')
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'committed')
                     RETURNING id, committed_at
                     """,
                     tipster_id, draft["fixture"], draft["market"], draft["selection"],
                     draft["odds"], draft["stake"], kickoff, salt, prev, c_hash,
                     json.dumps(payload),
                 )
-
-        # ---- Phase 2: anchor, then stamp committed --------------------------
-        # Outside the phase-1 transaction. If the anchor raises we still hold
-        # the pending row and its hash, so reconciliation re-posts the SAME
-        # hash rather than minting a different one — no fork.
-        if idem:
-            await conn.execute(
-                "INSERT INTO api_idempotency (key, request_hash, pick_id) VALUES ($1,$2,$3)",
-                idem[0], idem[1], row["id"])
+                if idem:  # same transaction as the pick
+                    await conn.execute(
+                        "INSERT INTO api_idempotency (key, request_hash, pick_id) VALUES ($1,$2,$3)",
+                        idem[0], idem[1], row["id"])
         return {"pick_id": row["id"], "hash": c_hash, "prev_hash": prev,
                 "committed_at": row["committed_at"], "channel_message_id": None}
-
-    async def finalize_committed(self, pick_id: int, c_hash: str, msg_id) -> None:
-        """Stamp a pending pick as committed once its anchor is public."""
-        async with self.pool.acquire() as conn:
-            status = await conn.execute(
-                "UPDATE picks SET status = 'committed', commitment_hash = $2, channel_message_id = $3 "
-                "WHERE id = $1 AND status = 'pending'",
-                pick_id, c_hash, msg_id)
-            if not status.endswith("1"):
-                raise RuntimeError(f"pick #{pick_id} could not be finalized")
-
-    async def pending_picks(self):
-        async with self.pool.acquire() as conn:
-            return await conn.fetch(
-                "SELECT id, commitment_hash, prev_hash, payload, committed_at "
-                "FROM picks WHERE status = 'pending' ORDER BY id")
 
     async def get_public(self, pick_id: int):
         async with self.pool.acquire() as conn:
@@ -215,25 +186,6 @@ class Database:
         async with self.pool.acquire() as conn:
             return bool(await conn.fetchval(
                 "SELECT 1 FROM pick_events WHERE pick_id = $1 AND kind = $2", pick_id, kind))
-
-    async def effective_selection(self, pick_id: int) -> dict:
-        """Latest corrected selection/market/odds for a pick, if any (payload JSON)."""
-        async with self.pool.acquire() as conn:
-            row = await conn.fetchrow(
-                """
-                SELECT payload->'correction' AS correction FROM pick_events
-                WHERE pick_id = $1 AND kind = 'corrected' AND payload ? 'correction'
-                ORDER BY id DESC LIMIT 1
-                """, pick_id)
-        return (row["correction"] if row and row["correction"] else None)
-
-    async def settle_void(self, pick_id: int) -> bool:
-        """Void a not-yet-graded pick so it drops out of the stats record."""
-        async with self.pool.acquire() as conn:
-            status = await conn.execute(
-                "UPDATE picks SET result = 'void', settled_at = clock_timestamp() "
-                "WHERE id = $1 AND result IS NULL", pick_id)
-        return status.endswith("1")
 
     # ------------------------------------------------------ API auth + reads
 

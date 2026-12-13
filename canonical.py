@@ -41,17 +41,6 @@ def event_payload(pick_id: int, kind: str, reason: str, correction=None, created
     )
 
 
-def chain_tip_query() -> str:
-    """SQL fragment: the hash of the most recent chain entry (pick or event)."""
-    return (
-        "SELECT h FROM ("
-        "  SELECT commitment_hash AS h, id, 0 AS prio FROM picks WHERE status IN ('committed','revealed')"
-        "  UNION ALL"
-        "  SELECT event_hash AS h, id, 1 AS prio FROM pick_events"
-        ") t ORDER BY prio DESC, id DESC LIMIT 1"
-    )
-
-
 def verify_chain(entries: list) -> list:
     """Check an ordered list of dicts with keys: id, prev_hash, hash and,
     optionally, payload (dict) and salt (hex). Returns a list of problems

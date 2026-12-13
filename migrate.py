@@ -50,6 +50,20 @@ async def bootstrap() -> None:
     await conn.execute(
         "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at "
         "TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp())")
+    # Schema-state pre-mark for 005 only. A database that predates the runner
+    # may already hold the NEW pick_events shape (005 was applied by hand).
+    # Detected by shape (005 adds result + note), never by mere existence:
+    # schema.sql still creates the OLD v4-shaped pick_events, and marking 005
+    # on that would skip the rebuild and leave 006 failing on missing columns.
+    # 003 (CREATE INDEX IF NOT EXISTS) and 006 (ALTER to fixed widths +
+    # DROP VIEW IF EXISTS / CREATE VIEW) are safe to run on any shape, so
+    # they are never pre-marked — 006 must run on every database.
+    cols = await conn.fetch(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'pick_events'")
+    if {"result", "note"} <= {r[0] for r in cols}:
+        await conn.execute(
+            "INSERT INTO _migrations (name) VALUES ('005_event_chain.sql') "
+            "ON CONFLICT (name) DO NOTHING")
     # Baseline: if picks table is missing entirely, apply schema.sql as migration 000.
     exists = await conn.fetchval(
         "SELECT 1 FROM information_schema.tables WHERE table_name = 'picks'")
