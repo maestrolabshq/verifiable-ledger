@@ -5,7 +5,15 @@ from datetime import datetime, timezone
 import asyncpg
 from dotenv import load_dotenv
 
-from canonical import GENESIS_HASH, commitment_hash, new_salt, pick_payload, chain_tip_query
+from canonical import GENESIS_HASH, commitment_hash, new_salt, pick_payload
+
+TIP_QUERY = (
+    "SELECT h FROM ("
+    "  SELECT commitment_hash AS h, id, 0 AS prio FROM picks WHERE status IN ('committed','revealed')"
+    "  UNION ALL"
+    "  SELECT event_hash AS h, id, 1 AS prio FROM pick_events"
+    ") t ORDER BY prio DESC, id DESC LIMIT 1"
+)
 from events import event_hash, event_payload
 
 load_dotenv()
@@ -74,7 +82,7 @@ class Database:
         async with self.pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute("SELECT pg_advisory_xact_lock(727001)")
-                prev = await conn.fetchval(chain_tip_query()) or GENESIS_HASH
+                prev = await conn.fetchval(TIP_QUERY) or GENESIS_HASH
                 c_hash = commitment_hash(payload, salt, prev)
                 row = await conn.fetchrow(
                     """
