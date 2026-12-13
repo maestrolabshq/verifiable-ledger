@@ -8,11 +8,8 @@ from dotenv import load_dotenv
 from canonical import GENESIS_HASH, commitment_hash, new_salt, pick_payload
 
 TIP_QUERY = (
-    "SELECT h FROM ("
-    "  SELECT commitment_hash AS h, id, 0 AS prio FROM picks WHERE status IN ('committed','revealed')"
-    "  UNION ALL"
-    "  SELECT event_hash AS h, id, 1 AS prio FROM pick_events"
-    ") t ORDER BY prio DESC, id DESC LIMIT 1"
+    "SELECT commitment_hash FROM picks "
+    "WHERE status IN ('committed','revealed') ORDER BY id DESC LIMIT 1"
 )
 from events import event_hash, event_payload
 
@@ -68,7 +65,7 @@ class Database:
             )
 
     async def commit_pick(self, tipster_id: int, handle: str, draft: dict, idem=None) -> dict:
-        """Commit a pick onto the global hash chain.
+        """Commit a pick onto the pick hash chain.
 
         Single atomic transaction: the pick is inserted as `committed` and
         its api-idempotency row (if any) is written in the same transaction.
@@ -140,15 +137,9 @@ class Database:
     async def get_pick_owner(self, pick_id: int):
         async with self.pool.acquire() as conn:
             return await conn.fetchrow(
-                "SELECT p.id, p.status, p.result, p.market, p.selection, t.telegram_user_id "
-                "FROM picks p JOIN tipsters t ON t.id = p.tipster_id WHERE p.id = $1", pick_id)
-
-    async def settle(self, pick_id: int, result: str) -> bool:
-        async with self.pool.acquire() as conn:
-            status = await conn.execute(
-                "UPDATE picks SET result = $2, settled_at = clock_timestamp() "
-                "WHERE id = $1 AND status = 'revealed' AND result IS NULL", pick_id, result)
-        return status.endswith("1")
+                "SELECT p.id, p.status, lp.result, p.market, p.selection, t.telegram_user_id "
+                "FROM picks p JOIN tipsters t ON t.id = p.tipster_id "
+                "JOIN ledger_public lp ON lp.seq = p.id WHERE p.id = $1", pick_id)
 
     async def settled_rows(self, telegram_user_id=None):
         # Read via ledger_public so /stats sees event-graded picks, not just
@@ -175,7 +166,8 @@ class Database:
             async with conn.transaction():
                 await conn.execute("SELECT pg_advisory_xact_lock(727003)")
                 pick = await conn.fetchrow(
-                    "SELECT commitment_hash, status, result FROM picks WHERE id = $1", pick_id)
+                    "SELECT p.commitment_hash, p.status, lp.result "
+                    "FROM picks p JOIN ledger_public lp ON lp.seq = p.id WHERE p.id = $1", pick_id)
                 if pick is None:
                     raise LookupError("not_found")
                 if kind == "graded":
@@ -204,7 +196,9 @@ class Database:
     async def has_event(self, pick_id: int, kind: str) -> bool:
         async with self.pool.acquire() as conn:
             return bool(await conn.fetchval(
-                "SELECT 1 FROM pick_events WHERE pick_id = $1 AND kind = $2", pick_id, kind))
+                "SELECT 1 FROM pick_events WHERE pick_id = $1 AND kind = $2 "
+                "UNION ALL SELECT 1 FROM pick_events_legacy WHERE pick_id = $1 AND kind = $2",
+                pick_id, kind))
 
     # ------------------------------------------------------ API auth + reads
 

@@ -1,16 +1,21 @@
+import asyncio
 import json
 import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import canonical as c
 import parsing as p
 import verify as v
+from api import PickIn, to_draft
+from db import TIP_QUERY
 from stats import compute_stats
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
@@ -61,6 +66,10 @@ def test_chain_detects_deletion_and_edit():
     assert v.check_chain(edited)
 
 
+def test_pick_chain_tip_excludes_independent_event_chain():
+    assert "pick_events" not in TIP_QUERY
+
+
 def test_cli_roundtrip():
     e = make_chain(1)[0]
     cmd = [sys.executable, os.path.join(os.path.dirname(__file__), "..", "verify.py"),
@@ -85,6 +94,14 @@ def test_parse_phone_smart_quotes():
     assert p.parse_pick(curly, NOW) == p.parse_pick(GOOD, NOW)
 
 
+def test_parse_uses_configured_fixture_and_selection_widths():
+    fixture, selection = "F" * 100, "S" * 70
+    text = f'"{fixture}" Market "{selection}" 2.00 1 2026-12-05T15:00:00Z'
+    draft = p.parse_pick(text, NOW)
+    assert draft["fixture"] == fixture
+    assert draft["selection"] == selection
+
+
 @pytest.mark.parametrize("text", [
     "",
     "a b c 2.0 1",
@@ -104,6 +121,60 @@ def test_parse_phone_smart_quotes():
 def test_parse_rejects(text):
     with pytest.raises(p.PickError):
         p.parse_pick(text, NOW)
+
+
+def test_api_pick_text_matches_bot_normalization_and_limits():
+    body = PickIn(
+        fixture="  Arsenal\t v  Chelsea ",
+        market=" Match   Odds ",
+        selection=" Arsenal ",
+        odds="2.10",
+        stake_units="2",
+        kickoff_utc=NOW + timedelta(hours=1),
+    )
+    draft = to_draft(body, NOW)
+    assert (draft["fixture"], draft["market"], draft["selection"]) == (
+        "Arsenal v Chelsea", "Match Odds", "Arsenal")
+
+    with pytest.raises(ValidationError):
+        PickIn(fixture="   ", market="Market", selection="A", odds="2.10",
+               stake_units="1", kickoff_utc=NOW + timedelta(hours=1))
+
+
+def test_bot_settle_appends_event_without_mutating_legacy_result(monkeypatch):
+    import bot
+
+    class FakeDatabase:
+        def __init__(self):
+            self.events = []
+
+        async def get_pick_owner(self, pick_id):
+            return {"telegram_user_id": 7, "status": "revealed", "result": None}
+
+        async def add_event(self, pick_id, kind, result, note, actor):
+            self.events.append((pick_id, kind, result))
+            return {"event_id": 1, "hash": "a" * 64}
+
+        async def settle(self, pick_id, result):
+            raise AssertionError("legacy result update must not run")
+
+    fake_db = FakeDatabase()
+    monkeypatch.setattr(bot, "db", fake_db)
+    replies = []
+
+    class Message:
+        async def reply_text(self, text):
+            replies.append(text)
+
+    update = SimpleNamespace(
+        effective_user=SimpleNamespace(id=7, username="tipster"),
+        message=Message(),
+    )
+    context = SimpleNamespace(args=["1", "win"])
+    asyncio.run(bot.settle(update, context))
+
+    assert fake_db.events == [(1, "graded", "win")]
+    assert "settled as win" in replies[-1]
 
 
 def test_stats():
@@ -134,6 +205,65 @@ def test_viewer_demo_chain_is_valid_and_tampering_is_flagged():
     edited[2]["payload"]["odds"] = "9.99"
     assert r.check(edited)[1] == 1
     assert r.check(entries[:2] + entries[3:])[1] == 1  # removed pick breaks the link
+
+
+def test_viewer_handles_empty_ledger():
+    assert r.guide_slides([], {}) == []
+
+
+def test_viewer_handles_ledger_with_only_sealed_picks():
+    assert r.guide_slides([r.demo_entries()[-1]], {}) == []
+
+
+def test_fly_seed_rejects_unrevealed_public_export():
+    from seed_fly import validate_seed_entries
+
+    entry = {
+        "id": 1,
+        "prev_hash": c.GENESIS_HASH,
+        "hash": "a" * 64,
+        "status": "committed",
+    }
+    with pytest.raises(ValueError, match="lacks payload or salt"):
+        validate_seed_entries([entry])
+
+
+def test_fly_seed_requires_and_accepts_complete_pick_metadata():
+    from seed_fly import validate_seed_entries
+
+    payload = {
+        "fixture": "A v B",
+        "market": "Match Odds",
+        "selection": "A",
+        "odds": "2.00",
+        "stake_units": "1.00",
+        "kickoff_utc": "2026-12-05T15:00:00Z",
+    }
+    salt = SALT.hex()
+    entry = {
+        "id": 1,
+        "prev_hash": c.GENESIS_HASH,
+        "hash": c.commitment_hash(payload, SALT),
+        "status": "committed",
+        "payload": payload,
+        "salt": salt,
+    }
+    with pytest.raises(ValueError, match="missing operational metadata"):
+        validate_seed_entries([entry])
+    entry.update({
+        "tipster_telegram_user_id": 42,
+        "tipster_handle": "@tipster",
+        "committed_at": "2026-12-01T12:00:00Z",
+        "revealed_at": None,
+        "channel_message_id": 123,
+        "anchored_at": "2026-12-01T12:00:01Z",
+        "result": None,
+        "settled_at": None,
+    })
+    validate_seed_entries([entry])
+    entry["anchored_at"] = None
+    with pytest.raises(ValueError, match="incomplete anchor"):
+        validate_seed_entries([entry])
 
 
 @pytest.mark.skipif(not __import__("shutil").which("node"), reason="node not installed")

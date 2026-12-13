@@ -21,7 +21,7 @@ _LIMITS = {"fixture": 140, "market": 50, "selection": 80}
 
 def _text(value: str, name: str) -> str:
     value = " ".join(value.split())
-    limit = _LIMITS.get(name, 50)
+    limit = _LIMITS.get(name.lower(), 50)
     if not value or len(value) > limit:
         raise PickError(f"{name} must be 1-{limit} characters.")
     if any(ord(c) < 32 for c in value):

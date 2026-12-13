@@ -32,7 +32,7 @@ import asyncpg
 from fastapi import Depends, FastAPI, Header, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from db import db
 
@@ -96,12 +96,17 @@ async def caller(x_tipster_key: str = Header(default="")) -> dict:
 # ------------------------------------------------------------------ models
 
 class PickIn(BaseModel):
-    fixture: str = Field(min_length=3, max_length=120)
+    fixture: str = Field(min_length=1, max_length=140)
     market: str = Field(min_length=1, max_length=50)
-    selection: str = Field(min_length=1, max_length=50)
+    selection: str = Field(min_length=1, max_length=80)
     odds: str          # decimal STRING ("2.10"); floats are rejected
     stake_units: str
     kickoff_utc: datetime
+
+    @field_validator("fixture", "market", "selection", mode="before")
+    @classmethod
+    def normalize_text(cls, value):
+        return " ".join(value.split()) if isinstance(value, str) else value
 
 
 class SettleIn(BaseModel):
@@ -131,8 +136,8 @@ def to_draft(body: PickIn, now: datetime) -> dict:
     k = k.astimezone(timezone.utc).replace(microsecond=0)
     if not (now + timedelta(minutes=5) <= k <= now + timedelta(days=60)):
         raise ApiError(422, "invalid_kickoff", "Kickoff must be 5 minutes to 60 days ahead.")
-    return {"fixture": body.fixture.strip(), "market": body.market.strip(),
-            "selection": body.selection.strip(),
+    return {"fixture": body.fixture, "market": body.market,
+            "selection": body.selection,
             "odds": _dec(body.odds, "odds", Decimal("1.00"), Decimal("1000")),
             "stake": _dec(body.stake_units, "stake_units", Decimal("0"), Decimal("100")),
             "kickoff": k}

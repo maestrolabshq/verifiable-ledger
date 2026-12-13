@@ -255,7 +255,9 @@ def chat(inner, name="Your Channel"):
 
 
 def guide_slides(entries, meta):
-    ex = next((e for e in entries if e.get("payload")), entries[0])
+    ex = next((e for e in entries if e.get("payload") and e.get("salt")), None)
+    if ex is None:
+        return []
     chan = meta.get("channel") or "Your Channel"
     sealed = {**ex, "payload": None}
     f = foot(f"Guide · {chan}")

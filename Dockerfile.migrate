@@ -2,7 +2,7 @@
 FROM python:3.12-slim
 WORKDIR /app
 RUN pip install --no-cache-dir asyncpg==0.32.0
-COPY migrate.py schema.sql ./
+COPY migrate.py schema.sql verify.py ./
 COPY migrations/ ./migrations/
 COPY seed_fly.py ./
 CMD ["python", "migrate.py"]

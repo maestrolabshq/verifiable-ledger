@@ -109,10 +109,8 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER picks_no_truncate BEFORE TRUNCATE ON picks
     FOR EACH STATEMENT EXECUTE FUNCTION picks_no_truncate();
 
--- Correction path: append-only event log for voided/corrected/graded picks.
--- Nothing is ever mutated or deleted; corrections append here and the event
--- hash is chained onto the same global hash chain (picks and events share
--- one timeline: event.prev_hash = hash of the previous chain entry).
+-- Legacy correction log. Migration 005 archives this table and replaces it
+-- with a separate, public event chain for voided/corrected/graded picks.
 CREATE TABLE pick_events (
     id SERIAL PRIMARY KEY,
     pick_id INT NOT NULL REFERENCES picks(id),

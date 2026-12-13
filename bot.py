@@ -199,9 +199,6 @@ async def settle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if owner["result"]:
             await update.message.reply_text("This pick is already settled.")
             return
-        if not await db.settle(pick_id, outcome):
-            await update.message.reply_text("Could not settle (already settled?).")
-            return
     except Exception as e:
         logger.exception("settle failed")
         await update.message.reply_text(f"Error: {e}")
