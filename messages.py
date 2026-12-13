@@ -46,13 +46,14 @@ def reveal_text(pick_id: int, salt_hex: str, payload: dict,
 
 
 def event_text(r: dict) -> str:
-    """r: pick_id (seq), kind, event_hash, prev_hash, payload (dict)."""
+    """r: pick_id (seq), kind, event_hash, prev_hash, payload (dict or JSON string)."""
     import json
     from events import canonical
+    payload = json.loads(r["payload"]) if isinstance(r["payload"], str) else r["payload"]
     return (
         f"📝 Event on pick #{r['pick_id']}\n"
         f"Kind: {r['kind']}\n"
         f"Event hash: {r['event_hash']}\n"
         f"Prev event hash: {r['prev_hash']}\n"
-        f"Payload: {canonical(r['payload'])}"
+        f"Payload: {canonical(payload)}"
     )

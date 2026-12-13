@@ -5,4 +5,4 @@ RUN pip install --no-cache-dir asyncpg==0.32.0
 COPY migrate.py schema.sql ./
 COPY migrations/ ./migrations/
 COPY seed_fly.py ./
-CMD ["python", "seed_fly.py"]
+CMD ["python", "migrate.py"]

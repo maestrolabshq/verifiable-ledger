@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from dotenv import load_dotenv
 from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 from canonical import GENESIS_HASH
 from db import db
@@ -207,11 +207,12 @@ async def settle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"Error: {e}")
         return
     # Grade becomes a PUBLIC event-chain entry; worker.py anchors it to the channel.
+    handle = "@" + user.username if user.username else f"id:{user.id}"
     try:
-        handle = "@" + user.username if user.username else f"id:{user.id}"
         await db.add_event(pick_id, "graded", outcome, None, handle)
-    except Exception:
-        logger.exception("grading event not appended")
+    except ValueError:
+        await update.message.reply_text("This pick is already settled.")
+        return
     await update.message.reply_text(f"📝 Pick #{pick_id} settled as {outcome}. See /stats.")
 
 
@@ -249,8 +250,10 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def correct(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """/correct <pick id> void|correct <reason>
-    Appends an on-chain event. Voiding pulls the pick out of the record;
-    correcting attaches a replacement selection that supersedes the original."""
+    Appends an on-chain event (a public note). Voiding pulls the pick out of
+    the record; a correction documents what went wrong — it never rewrites
+    selection or odds. If the pick itself was wrong, void it and seal a new
+    one instead: changing odds after the reveal would be an edit."""
     user = update.effective_user
     if not context.args or len(context.args) < 3:
         await update.message.reply_text(
@@ -273,6 +276,8 @@ async def correct(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("A reason is required — it goes on the public record.")
         return
 
+    handle = "@" + user.username if user.username else f"id:{user.id}"
+    kind = "voided" if action == "void" else "corrected"
     try:
         owner = await db.get_pick_owner(pick_id)
         if not owner:
@@ -284,118 +289,21 @@ async def correct(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if await db.has_event(pick_id, "voided"):
             await update.message.reply_text(f"Pick #{pick_id} is already voided — nothing further applies.")
             return
-        if action == "void":
-            # Void/push already settled: keep the settlement, add the why.
-            if owner["result"]:
-                await update.message.reply_text(
-                    "Pick is already settled — grade it void via /settle instead; "
-                    "use /correct only for pre-settlement voids (e.g. postponement).")
-                return
-            handle = "@" + user.username if user.username else f"id:{user.id}"
-            ev = await db.add_event(pick_id, "voided", None, reason, handle)
-            if owner["status"] != "revealed":
-                pass  # voided before reveal: the pick still reveals, but is excluded from stats
-            await db.settle_void(pick_id)
-        else:  # correct
-            corr = await db.effective_selection(pick_id)
-            await update.message.reply_text(
-                "Corrections attach to the original pick on-chain. Reply with the replacement:\n"
-                "market, selection, odds — comma separated, e.g. "
-                "'1st Half Corners, Over 9.5, 1.85'"
-            )
-            context.user_data["pending_correction"] = {
-                "pick_id": pick_id, "reason": reason}
-            return
+        ev = await db.add_event(pick_id, kind, None, reason[:280], handle)
     except Exception as e:
         logger.exception("correct failed")
         await update.message.reply_text(f"Error: {e}")
         return
     await update.message.reply_text(
         f"✅ Pick #{pick_id} {action}ed: {reason}\n"
-        f"Event #{ev['event_id']} · hash {ev['event_hash'][:16]}… appended to the chain.")
+        f"Event #{ev['event_id']} · hash {ev['hash'][:16]}… appended to the chain.")
 
 
-async def correct_reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Second half of /correct: receives the replacement market/selection/odds."""
-    pend = context.user_data.get("pending_correction")
-    if not pend:
-        return  # not in a correction flow; ignore silently
-    user = update.effective_user
-    text = (update.message.text or "").strip()
-    parts = [p.strip() for p in text.split(",")]
-    if len(parts) != 3:
-        await update.message.reply_text("Format: market, selection, odds — e.g. '1st Half Corners, Over 9.5, 1.85'")
-        return
-    try:
-        odds = float(parts[2])
-        assert odds > 1
-    except Exception:
-        await update.message.reply_text("Odds must be a number greater than 1.")
-        return
-    correction = {"market": parts[0], "selection": parts[1], "odds": odds}
-    try:
-        owner = await db.get_pick_owner(pend["pick_id"])
-        if owner["telegram_user_id"] != user.id and user.id not in _id_set("ADMIN_IDS"):
-            await update.message.reply_text("⛔ Session expired — authorisation changed.")
-            return
-        ev = await db.add_event(pend["pick_id"], "corrected", None, payload_note[:280], handle)
-        del context.user_data["pending_correction"]
-    except Exception as e:
-        logger.exception("correct reply failed")
-        await update.message.reply_text(f"Error: {e}")
-        return
-    channel = _channel_id()
-    if channel:
-        await context.bot.send_message(
-            chat_id=channel,
-            text=(f"🔧 Pick #{pend['pick_id']} corrected\n"
-                  f"Was: {owner['market']}/{owner['selection']}\n"
-                  f"Now: {parts[0]}/{parts[1]} @ {odds}\n"
-                  f"Reason: {pend['reason']}\n"
-                  f"Event #{ev['event_id']} · hash {ev['event_hash'][:16]}… appended — original stays visible."),
-        )
-    await update.message.reply_text(
-        f"✅ Pick #{pend['pick_id']} corrected on-chain.\n"
-        f"Correction: {parts[0]} / {parts[1]} @ {odds}")
-
-
-# ------------------------------------------------------------ startup (no reveal worker: worker.py owns posting)
+# ---------------------------------------------- startup (worker owns posting)
 
 
 async def post_init(application):
     await db.connect()
-    # Startup reconciliation: repair any picks left in `pending` by a crash.
-    # A pending row means the DB holds the hash but the channel post may or
-    # may not have landed. We cannot delete it (append-only), so we converge:
-    # the same hash is (re-)posted to the channel and the row is stamped
-    # committed. Idempotent — safe to run at every boot.
-    try:
-        rows = await db.pending_picks()
-        for row in rows:
-            try:
-                channel = _channel_id()
-                if channel:
-                    msg = await application.bot.send_message(
-                        chat_id=channel,
-                        text=(
-                            f"🔒 Pick #{row['id']} committed\n"
-                            f"Hash: {row['commitment_hash']}\n"
-                            f"Prev: {row['prev_hash']}\n\n"
-                            "(re-anchored after restart — same hash, link intact)"
-                        ),
-                    )
-                    await db.finalize_committed(row["id"], row["commitment_hash"], msg.message_id)
-                    logger.info("reconciliation: pick #%s re-anchored", row["id"])
-            except Exception:
-                logger.exception("reconciliation failed for pick #%s", row["id"])
-    except Exception:
-        logger.exception("reconciliation scan failed")
-    # NOTE: the reveal worker lived here; it moved to worker.py (the single
-    # poster). The bot no longer posts to the channel at reveal time, so a
-    # dead bot can never delay or duplicate a reveal.
-
-
-# ---------------------------------------------------------------- main
 
 
 async def error_handler(update, context):
@@ -415,8 +323,6 @@ def main():
     app.add_handler(CommandHandler("settle", settle))
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CommandHandler("correct", correct))
-    # Plain-text reply carrying a pending correction (market, selection, odds)
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, correct_reply))
     app.add_error_handler(error_handler)
     logger.info("bot started")
     app.run_polling()
