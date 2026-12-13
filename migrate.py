@@ -14,13 +14,30 @@ import asyncpg
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-async def main() -> int:
+def resolve_dsn() -> str:
+    """Fly sets DATABASE_URL; compose sets discrete DB_* vars. Accept either."""
     dsn = os.getenv("DATABASE_URL")
-    if not dsn:
-        print("DATABASE_URL not set", file=sys.stderr)
-        return 2
-    if "sslmode=" not in dsn:
-        # asyncpg: ssl in query string is not parsed; pass via kwargs
+    if dsn:
+        return dsn
+    user = os.getenv("DB_USER", "ledger")
+    pw = os.getenv("DB_PASS", "")
+    name = os.getenv("DB_NAME", "ledger")
+    host = os.getenv("DB_HOST", "db")
+    port = os.getenv("DB_PORT", "5432")
+    if pw:
+        import urllib.parse
+        pw = urllib.parse.quote(pw, safe="")
+    return f"postgresql://{user}:{pw}@{host}:{port}/{name}"
+
+
+async def main() -> int:
+    dsn = resolve_dsn()
+    if "sslmode=" in dsn:
+        conn = await asyncpg.connect(dsn=dsn)
+    elif os.getenv("DATABASE_URL"):
+        # asyncpg: ssl in query string is not parsed; pass via kwargs.
+        # Only when the DSN came from Fly (DATABASE_URL) — compose-style DB_*
+        # variables point at a plaintext local/container Postgres.
         conn = await asyncpg.connect(dsn=dsn, ssl="require")
     else:
         conn = await asyncpg.connect(dsn=dsn)
@@ -44,8 +61,8 @@ async def main() -> int:
 
 async def bootstrap() -> None:
     """Ensure _migrations table + baseline schema exist before migrations run."""
-    dsn = os.getenv("DATABASE_URL")
-    kwargs = {} if "sslmode=" in dsn else {"ssl": "require"}
+    dsn = resolve_dsn()
+    kwargs = {} if ("sslmode=" in dsn or not os.getenv("DATABASE_URL")) else {"ssl": "require"}
     conn = await asyncpg.connect(dsn=dsn, **kwargs)
     await conn.execute(
         "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at "
