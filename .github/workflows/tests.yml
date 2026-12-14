@@ -9,6 +9,22 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: e2e
+          POSTGRES_PASSWORD: e2e
+          POSTGRES_DB: e2etest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LEDGER_E2E_DSN: postgresql://e2e:e2e@localhost:5432/e2etest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,5 +36,5 @@ jobs:
           pip install -r requirements-dev.txt -r requirements.txt
       - name: Compile check
         run: python -m py_compile bot.py verify.py worker.py db.py messages.py canonical.py events.py parsing.py stats.py api.py viewer/render.py
-      - name: Run test suite
+      - name: Run test suite (unit + E2E against live Postgres)
         run: pytest -q -p no:cacheprovider
