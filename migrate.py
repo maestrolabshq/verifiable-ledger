@@ -30,17 +30,22 @@ def resolve_dsn() -> str:
     return f"postgresql://{user}:{pw}@{host}:{port}/{name}"
 
 
+def _ssl_kwargs(dsn: str) -> dict:
+    """Force SSL only for Fly-style DATABASE_URL DSNs (no explicit sslmode
+    and a *.flycast / *.internal host). Local DSNs — compose DB_* vars, CI
+    services, LEDGER_E2E_DSN — point at plaintext Postgres containers.
+    asyncpg does not parse sslmode from the query string, hence kwargs."""
+    if "sslmode=" in dsn:
+        return {}
+    host = dsn.rsplit("@", 1)[-1].split("/")[0].split(":")[0]
+    if ".flycast" in host or ".internal" in host:
+        return {"ssl": "require"}
+    return {}
+
+
 async def main() -> int:
     dsn = resolve_dsn()
-    if "sslmode=" in dsn:
-        conn = await asyncpg.connect(dsn=dsn)
-    elif os.getenv("DATABASE_URL"):
-        # asyncpg: ssl in query string is not parsed; pass via kwargs.
-        # Only when the DSN came from Fly (DATABASE_URL) — compose-style DB_*
-        # variables point at a plaintext local/container Postgres.
-        conn = await asyncpg.connect(dsn=dsn, ssl="require")
-    else:
-        conn = await asyncpg.connect(dsn=dsn)
+    conn = await asyncpg.connect(dsn=dsn, **_ssl_kwargs(dsn))
     migdir = os.path.join(HERE, "migrations")
     for name in sorted(os.listdir(migdir)):
         if not name.endswith(".sql"):
@@ -62,8 +67,7 @@ async def main() -> int:
 async def bootstrap() -> None:
     """Ensure _migrations table + baseline schema exist before migrations run."""
     dsn = resolve_dsn()
-    kwargs = {} if ("sslmode=" in dsn or not os.getenv("DATABASE_URL")) else {"ssl": "require"}
-    conn = await asyncpg.connect(dsn=dsn, **kwargs)
+    conn = await asyncpg.connect(dsn=dsn, **_ssl_kwargs(dsn))
     await conn.execute(
         "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at "
         "TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp())")
