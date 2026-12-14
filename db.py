@@ -23,13 +23,24 @@ class Database:
     def __init__(self):
         self.pool = None
 
+    @staticmethod
+    def _ssl_kwargs(dsn: str) -> dict:
+        """Force SSL only for Fly-style DSNs (no explicit sslmode and a
+        .flycast/.internal host). Plaintext DSNs — compose DB_* vars, CI
+        services, LEDGER_E2E_DSN — connect without SSL. asyncpg does not
+        parse sslmode from the query string, hence kwargs."""
+        if "sslmode=" in dsn:
+            return {}
+        host = dsn.rsplit("@", 1)[-1].split("/")[0].split(":")[0]
+        if ".flycast" in host or ".internal" in host:
+            return {"ssl": "require"}
+        return {}
+
     async def connect(self):
         dsn = os.getenv("DATABASE_URL")
-        if dsn:  # Fly.io managed postgres (postgres:// or postgresql://)
-            kwargs = {}
-            if "sslmode=" not in dsn:
-                kwargs["ssl"] = "require"
-            self.pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=10, **kwargs)
+        if dsn:
+            self.pool = await asyncpg.create_pool(
+                dsn=dsn, min_size=1, max_size=10, **self._ssl_kwargs(dsn))
             return
         self.pool = await asyncpg.create_pool(
             user=os.getenv("DB_USER"),
