@@ -46,7 +46,8 @@ async def _lifecycle():
     os.environ["DATABASE_URL"] = os.environ["LEDGER_E2E_DSN"]
     import asyncpg
     admin = await asyncpg.connect(dsn=os.environ["LEDGER_E2E_DSN"])
-    for tbl in ("api_idempotency", "_migrations", "pick_events", "picks",
+    for tbl in ("api_idempotency", "_migrations", "pick_events",
+                "pick_events_legacy", "picks",
                 "tipsters", "api_keys", "ledger_public", "pick_public"):
         await admin.execute(f'DROP TABLE IF EXISTS "{tbl}" CASCADE')
         await admin.execute(f'DROP VIEW IF EXISTS "{tbl}" CASCADE')
