@@ -37,29 +37,45 @@ table.sheet{width:100%;border:0;border-radius:0;margin:0;font-size:inherit;overf
 .sp{height:15mm}
 @media print{body{max-width:none;padding:0 14mm}}
 </style></head><body><table class="sheet"><thead><tr><td><div class="sp"></div></td></tr></thead><tfoot><tr><td><div class="sp"></div></td></tr></tfoot><tbody><tr><td><div class="cover"><div class="kicker">Verifiable Pick Ledger</div><h1>Product Guide</h1><p>Setup, commands and how the proof works</p><div class="chips"><span>Self-hosted</span><span>Telegram</span><span>SHA-256 hash chain</span><span>Read-only visuals</span></div></div><blockquote>
-<p><strong>New to this? Open <a href="START-HERE.md"><code>START-HERE.md</code></a> (also <code>docs/Start-Here-Guide.pdf</code>).</strong> It walks you through every click from zero, with no technical knowledge needed. The rest of this page is the technical reference.</p>
+<p><strong>Tipster Lie Detector.</strong> A Telegram bot that seals a pick <em>before</em> kickoff — cryptographically — and reveals it <em>at</em> kickoff. Picks and their later event records are kept in public, independently verifiable hash chains. Edits are mathematically impossible. Losses stay up.</p>
+<p><strong>New here?</strong> <a href="START-HERE.md"><code>START-HERE.md</code></a> walks you through every click from zero. This page is the technical reference. <strong>Looking for the web app?</strong> That's <a href="https://github.com/maestrolabshq/tips-tap-bet"><code>tips-tap-bet</code></a> — the full tipping platform built on this engine.</p>
 </blockquote>
-<p>A Telegram bot that lets a tipster <strong>commit to a pick before kickoff without revealing it</strong>, then automatically <strong>reveals it at kickoff</strong> so anyone can check it wasn't changed afterwards.</p>
-<p>Python 3.10+ · python-telegram-bot · PostgreSQL (asyncpg) · SHA-256 commit-reveal with a hash chain.</p>
-<h2>Copy-paste install</h2>
-<p>On Debian, Ubuntu or Kali, this is all you need. It installs Docker if missing, asks for your bot token, channel and user id, starts everything and walks you through a first test pick:</p>
+<p><strong>Why it exists:</strong> every tipping "service" on the internet can edit its record after the fact. Delete the losers, inflate the winners, screenshot the survivors. This bot makes that impossible: the commitment hash is posted <em>before</em> kickoff, the salt and payload are revealed <em>at</em> kickoff, and anyone can recompute <code>sha256(prev_hash | payload | salt)</code> with a single Python file.</p>
+<p><strong>Audit it yourself — that's the whole point:</strong>
+- Append-only SHA-256 hash chain, sealed before kickoff
+- One-file verifier (<code>verify.py</code>) — recompute the entire pick chain from genesis, no trust required
+- Owner-only commit authorization; channel can't see picks early
+- PostgreSQL persistence (asyncpg) · python-telegram-bot · Docker Compose</p>
+<pre><code class="language-bash"># verify the public ledger of any deployment — no account, no trust, no permission
+python verify.py
+</code></pre>
+<h2>Quick install</h2>
+<p>On Debian, Ubuntu or Kali:</p>
 <pre><code class="language-bash">unzip verifiable-ledger-v4.zip
 cd verifiable-ledger
 bash install.sh
 </code></pre>
-<p>Prefer to go step by step? Run the scripts one at a time (each is safe to re-run):</p>
-<pre><code class="language-bash">bash scripts/01-install-docker.sh   # installs Docker + Compose plugin (skips if present)
-bash scripts/02-configure.sh        # asks for token/channel/admin id, writes .env (chmod 600)
-bash scripts/03-start.sh            # builds, starts, waits until healthy
+<p>Or step by step (each script is safe to re-run):</p>
+<pre><code class="language-bash">bash scripts/01-install-docker.sh   # Docker + Compose plugin (skips if present)
+bash scripts/02-configure.sh         # token/channel/admin id → .env (chmod 600)
+bash scripts/03-start.sh             # builds, starts, waits until healthy
 bash scripts/04-test.sh             # first test pick + verify.py
 </code></pre>
 <p>Day to day:</p>
 <pre><code class="language-bash">bash scripts/stop.sh                # stop (data kept)
 bash scripts/update.sh              # back up the database, rebuild, restart
-bash scripts/update.sh new-release.zip   # same, first copying files from a newer zip
 docker compose logs -f bot          # watch the logs
 </code></pre>
-<div class="callout good"><p>The scripts never print your bot token. Beginners: use <code>START-HERE.md</code> / <code>docs/Start-Here-Guide.pdf</code>.</p></div>
+<div class="callout good"><p>The scripts never print your bot token.</p></div>
+<h2>How the commit-reveal works</h2>
+<ol>
+<li>Tipster sends the pick to the bot (owner-only)</li>
+<li>Bot computes <code>commit = sha256(prev_hash | payload | salt)</code> with a fresh random salt</li>
+<li>Commit hash is posted to the channel <strong>before kickoff</strong> — pick contents hidden</li>
+<li>At kickoff, salt + payload are revealed</li>
+<li>Anyone runs <code>verify.py</code> to recompute the chain — one bit changed anywhere breaks every hash after it</li>
+</ol>
+<p>Deleting a loser shifts the sequence and fails instantly. Backdating is impossible — the commitment predates the event. Even the operator can't cheat. That's the product.</p>
 <h2>Publish your visual track record</h2>
 <pre><code class="language-bash">bash scripts/05-publish.sh          # reads the database, writes ledger-out/
 bash scripts/05-publish.sh --demo   # sample data, no Docker needed
@@ -68,15 +84,24 @@ bash scripts/05-publish.sh --demo   # sample data, no Docker needed
 <h2>How it works</h2>
 <ol>
 <li><code>/pick</code> builds a canonical JSON payload (tipster, fixture, market, selection, odds, stake, kickoff) and a random 16-byte salt.</li>
-<li>Commitment hash = <code>sha256( prev_hash | canonical_json | salt )</code>, where <code>prev_hash</code> is the previous pick's hash (a global hash chain; the first pick uses 64 zeros).</li>
+<li>Commitment hash = <code>sha256( prev_hash | canonical_json | salt )</code>, where <code>prev_hash</code> is the previous pick's hash (the first pick uses 64 zeros). Corrections and grades are recorded in a separate event hash chain.</li>
 <li>The hash — never the details — is posted to your public Telegram channel. Telegram's message timestamp is the external time anchor.</li>
 <li>At the real kickoff time a background worker posts the payload and salt to the channel. Anyone can recompute the hash with <code>verify.py</code> (standard library only, no database or Telegram).</li>
 <li>The database is append-only (triggers block DELETE, TRUNCATE and edits of committed fields), and <code>pick_public</code> hides payload and salt until the pick is revealed.</li>
 </ol>
+<p>Migration 007 retains pre-cutover event rows in the read-only <code>pick_events_legacy</code>
+archive and includes legacy voids in the public record. It stops for manual
+reconciliation if a legacy grade lacks its result or a legacy correction contains
+a replacement selection; it will not silently misstate the historical record.</p>
+<p>An older release could link a pick to an event hash. Updating prevents new bad
+links but cannot repair existing ones without invalidating the public commitments.
+Keep the original channel posts and database backup; the verifier will flag the
+affected links rather than silently rewriting history.</p>
 <h2>Trust model — and its limits</h2>
 <p>What it gives you:
 - A pick can't be changed after the fact without the hash no longer matching the one in the channel.
 - Removing or reordering picks breaks the chain, so cherry-picking winners is detectable by anyone who has the channel history.
+- Corrections and grades are linked in their own event chain and do not alter the pick chain.
 - Time of commitment is attested by Telegram, not just by your own server.</p>
 <p>What it does <strong>not</strong> give you:
 - It is not a blockchain and has no consensus. The operator controls the bot, the channel and the database; a database superuser can disable triggers. Trust comes from the <em>public channel history</em>, so don't delete channel messages.
@@ -131,19 +156,31 @@ source venv/bin/activate
 pip install -r requirements.txt
 </code></pre>
 <ol start="2">
-<li>Create the database and apply the schema (adjust names/passwords; they must match <code>.env</code>):</li>
+<li>Create the database (adjust names/passwords; they must match <code>.env</code>):</li>
 </ol>
 <pre><code class="language-bash">sudo -u postgres psql -c &quot;CREATE USER ledger WITH PASSWORD 'change-me';&quot;
 sudo -u postgres psql -c &quot;CREATE DATABASE ledger OWNER ledger;&quot;
-PGPASSWORD=change-me psql -h localhost -U ledger -d ledger -f schema.sql
 </code></pre>
 <ol start="3">
-<li>Configure and run:</li>
+<li>Configure and apply the baseline and migrations:</li>
 </ol>
 <pre><code class="language-bash">cp .env.example .env
 nano .env
-python bot.py
+set -a; . ./.env; set +a
+python migrate.py
 </code></pre>
+<ol start="4">
+<li>Run the bot and, in a separate terminal with the virtualenv activated, the
+single posting worker. Both need the same <code>.env</code>; keep both running:</li>
+</ol>
+<pre><code class="language-bash">python bot.py
+# Separate terminal:
+python worker.py
+</code></pre>
+<p>For an existing ledger, back up PostgreSQL and test the upgrade on a restored
+copy before migrating. Use a database backup/restore to move an existing ledger:
+public JSON exports omit sealed details, owners, anchors and event history, and
+<code>seed_fly.py</code> imports complete pick records only, not the event history.</p>
 <h2>Configuration</h2>
 <table>
 <thead>
@@ -174,15 +211,15 @@ python bot.py
 <td>PostgreSQL connection</td>
 </tr>
 <tr>
-<td><code>REVEAL_INTERVAL_SECONDS</code></td>
-<td>Reveal worker poll interval (default 30)</td>
+<td><code>WORKER_INTERVAL_SECONDS</code></td>
+<td>Posting worker poll interval (default 2)</td>
 </tr>
 </tbody>
 </table>
 <p>If both user lists are empty, nobody can commit (deny by default).</p>
 <h2>Commands</h2>
 <ul>
-<li><code>/pick &lt;fixture&gt; &lt;market&gt; &lt;selection&gt; &lt;odds&gt; &lt;stake&gt; &lt;kickoff ISO UTC&gt;</code> — e.g. <code>/pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z</code>. Odds are decimal (&gt;1.00), stake is in units (≤100), kickoff must be 5 minutes to 60 days in the future and include a timezone. If the channel post fails, nothing is committed.</li>
+<li><code>/pick &lt;fixture&gt; &lt;market&gt; &lt;selection&gt; &lt;odds&gt; &lt;stake&gt; &lt;kickoff ISO UTC&gt;</code> — e.g. <code>/pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z</code>. Odds are decimal (&gt;1.00), stake is in units (≤100), kickoff must be 5 minutes to 60 days in the future and include a timezone. If posting fails, the committed pick stays queued for the worker to retry; a late anchor does not prove a pre-kickoff commitment.</li>
 <li><code>/verify &lt;id&gt;</code> — full hash, previous hash, and after kickoff the payload and full salt.</li>
 <li><code>/settle &lt;id&gt; win|loss|void|push</code> — authorised users, revealed picks only, once.</li>
 <li><code>/stats [all]</code> — record, units and ROI (win = stake×(odds−1), loss = −stake, void/push = 0; ROI on win+loss stakes). Defaults to your own picks.</li>
@@ -210,4 +247,9 @@ python verify.py --chain export.json     # list of {id, prev_hash, hash, payload
 <li><strong>Database password changes have no effect.</strong> The password is fixed when the volume is first created; reset with <code>docker compose down -v</code> (this deletes all data).</li>
 <li><strong>Kickoff rejected.</strong> Use ISO 8601 with a timezone, e.g. <code>2026-12-05T15:00:00Z</code>, 5 minutes to 60 days ahead.</li>
 </ul>
-<h2>DISCLAIMER</h2><div class="callout warn"><p>This is a generic, self-hosted record-keeping tool: it timestamps and hash-chains entries so they can be verified later. The seller does not provide tips, betting advice or financial advice, and does not operate any service you run with it. Gambling and tipster laws vary by jurisdiction, and you, the buyer, are solely responsible for legal compliance. The software is provided "as is" without warranty of any kind.</p></div><footer>Verifiable Pick Ledger · record-keeping tool, not betting advice.</footer></td></tr></tbody></table></body></html>
+<h2>DISCLAIMER</h2><div class="callout warn"><p>This is a generic, self-hosted record-keeping tool: it timestamps and hash-chains entries so they can be verified later. The seller does not provide tips, betting advice or financial advice, and does not operate any service you run with it. Gambling and tipster laws vary by jurisdiction, and you, the buyer, are solely responsible for legal compliance. The software is provided "as is" without warranty of any kind.</p></div>
+<p><strong>Source-available, noncommercial</strong> (PolyForm Noncommercial style — see <a href="LICENSE">LICENSE</a>). Read it, run it, fork it, learn from it for personal and educational use — free and encouraged. Commercial use (running it for a business, or shipping it in a commercial product) needs a <a href="https://oddsmaestro.gumroad.com/">commercial license</a> — one flat fee, deployment freedom, includes setup support via Telegram.</p>
+<h2>Built as part of</h2>
+<p><strong>Tips, Tap &amp; Bet</strong> — the complete tipping platform: Liga Profesional 2026 database, margin-killer calculators, voice team lookup, and this ledger at its core. Proof, Not Promises.</p>
+<h2>Disclaimer</h2>
+<p>Educational software. Betting involves risk of loss. 18+ only where legal. No sponsored tips — the ledger would record the broken promise.</p><footer>Verifiable Pick Ledger · record-keeping tool, not betting advice.</footer></td></tr></tbody></table></body></html>

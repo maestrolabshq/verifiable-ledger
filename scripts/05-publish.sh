@@ -37,11 +37,11 @@ else
   RAW="$OUT/.export.json"
   compose exec -T db psql -U "${DB_USER:-ledger}" -d "${DB_NAME:-ledger}" -At -v ON_ERROR_STOP=1 -c "
     SELECT COALESCE(json_agg(json_build_object(
-      'id', id, 'prev_hash', prev_hash, 'hash', commitment_hash, 'status', status,
+      'id', seq, 'prev_hash', prev_hash, 'hash', hash, 'status', status,
       'committed_at', committed_at, 'kickoff_at', kickoff_at, 'revealed_at', revealed_at,
       'channel_message_id', channel_message_id, 'result', result, 'settled_at', settled_at,
-      'payload', payload, 'salt', salt_hex) ORDER BY id), '[]'::json)
-    FROM pick_public;" > "$RAW" \
+      'payload', payload, 'salt', salt) ORDER BY seq), '[]'::json)
+    FROM ledger_public;" > "$RAW" \
     || die "Could not read the database." "Is it running?  bash scripts/03-start.sh"
   ok "Read $(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$RAW") picks"
 

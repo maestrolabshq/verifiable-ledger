@@ -1,11 +1,35 @@
 -- 005: pick_events becomes the public, unsalted, immediately-anchored event chain.
--- Table is empty pre-cutover, so reshape is safe. ledger_public updated to the same.
+-- Preserve pre-cutover events in an archive; their old hash format cannot be
+-- represented as entries in the new event chain.
 DROP TRIGGER IF EXISTS pick_events_guard_row ON pick_events;
 DROP TRIGGER IF EXISTS pick_events_no_truncate ON pick_events;
 DROP FUNCTION IF EXISTS pick_events_guard();
 DROP FUNCTION IF EXISTS pick_events_no_truncate();
 DROP VIEW IF EXISTS ledger_public;
-DROP TABLE IF EXISTS pick_events;
+ALTER TABLE IF EXISTS pick_events RENAME TO pick_events_legacy;
+ALTER SEQUENCE IF EXISTS pick_events_id_seq RENAME TO pick_events_legacy_id_seq;
+ALTER INDEX IF EXISTS pick_events_pkey RENAME TO pick_events_legacy_pkey;
+ALTER INDEX IF EXISTS pick_events_event_hash_key RENAME TO pick_events_legacy_event_hash_key;
+ALTER INDEX IF EXISTS idx_pick_events_pick RENAME TO idx_pick_events_legacy_pick;
+
+CREATE OR REPLACE FUNCTION pick_events_legacy_guard() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'pick_events_legacy is a read-only archive';
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$
+BEGIN
+    IF to_regclass('pick_events_legacy') IS NOT NULL THEN
+        CREATE TRIGGER pick_events_legacy_guard_row
+            BEFORE INSERT OR UPDATE OR DELETE ON pick_events_legacy
+            FOR EACH ROW EXECUTE FUNCTION pick_events_legacy_guard();
+        CREATE TRIGGER pick_events_legacy_no_truncate
+            BEFORE TRUNCATE ON pick_events_legacy
+            FOR EACH STATEMENT EXECUTE FUNCTION pick_events_legacy_guard();
+    END IF;
+END;
+$$;
 
 CREATE TABLE pick_events (
     id SERIAL PRIMARY KEY,

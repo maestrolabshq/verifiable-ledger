@@ -1,6 +1,6 @@
 # Verifiable Telegram Betting Ledger
 
-> **Tipster Lie Detector.** A Telegram bot that seals a pick *before* kickoff — cryptographically — and reveals it *at* kickoff. Every tip lives on a public hash chain. Edits are mathematically impossible. Losses stay up.
+> **Tipster Lie Detector.** A Telegram bot that seals a pick *before* kickoff — cryptographically — and reveals it *at* kickoff. Picks and their later event records are kept in public, independently verifiable hash chains. Edits are mathematically impossible. Losses stay up.
 
 > **New here?** [`START-HERE.md`](START-HERE.md) walks you through every click from zero. This page is the technical reference. **Looking for the web app?** That's [`tips-tap-bet`](https://github.com/maestrolabshq/tips-tap-bet) — the full tipping platform built on this engine.
 
@@ -8,7 +8,7 @@
 
 **Audit it yourself — that's the whole point:**
 - Append-only SHA-256 hash chain, sealed before kickoff
-- One-file verifier (`verify.py`) — recompute the entire chain from genesis, no trust required
+- One-file verifier (`verify.py`) — recompute the entire pick chain from genesis, no trust required
 - Owner-only commit authorization; channel can't see picks early
 - PostgreSQL persistence (asyncpg) · python-telegram-bot · Docker Compose
 
@@ -68,16 +68,27 @@ Output in `ledger-out/`: `ledger.html` (read-only page that re-verifies every pi
 ## How it works
 
 1. `/pick` builds a canonical JSON payload (tipster, fixture, market, selection, odds, stake, kickoff) and a random 16-byte salt.
-2. Commitment hash = `sha256( prev_hash | canonical_json | salt )`, where `prev_hash` is the previous pick's hash (a global hash chain; the first pick uses 64 zeros).
+2. Commitment hash = `sha256( prev_hash | canonical_json | salt )`, where `prev_hash` is the previous pick's hash (the first pick uses 64 zeros). Corrections and grades are recorded in a separate event hash chain.
 3. The hash — never the details — is posted to your public Telegram channel. Telegram's message timestamp is the external time anchor.
 4. At the real kickoff time a background worker posts the payload and salt to the channel. Anyone can recompute the hash with `verify.py` (standard library only, no database or Telegram).
 5. The database is append-only (triggers block DELETE, TRUNCATE and edits of committed fields), and `pick_public` hides payload and salt until the pick is revealed.
+
+Migration 007 retains pre-cutover event rows in the read-only `pick_events_legacy`
+archive and includes legacy voids in the public record. It stops for manual
+reconciliation if a legacy grade lacks its result or a legacy correction contains
+a replacement selection; it will not silently misstate the historical record.
+
+An older release could link a pick to an event hash. Updating prevents new bad
+links but cannot repair existing ones without invalidating the public commitments.
+Keep the original channel posts and database backup; the verifier will flag the
+affected links rather than silently rewriting history.
 
 ## Trust model — and its limits
 
 What it gives you:
 - A pick can't be changed after the fact without the hash no longer matching the one in the channel.
 - Removing or reordering picks breaks the chain, so cherry-picking winners is detectable by anyone who has the channel history.
+- Corrections and grades are linked in their own event chain and do not alter the pick chain.
 - Time of commitment is attested by Telegram, not just by your own server.
 
 What it does **not** give you:
@@ -143,21 +154,35 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-2. Create the database and apply the schema (adjust names/passwords; they must match `.env`):
+2. Create the database (adjust names/passwords; they must match `.env`):
 
 ```bash
 sudo -u postgres psql -c "CREATE USER ledger WITH PASSWORD 'change-me';"
 sudo -u postgres psql -c "CREATE DATABASE ledger OWNER ledger;"
-PGPASSWORD=change-me psql -h localhost -U ledger -d ledger -f schema.sql
 ```
 
-3. Configure and run:
+3. Configure and apply the baseline and migrations:
 
 ```bash
 cp .env.example .env
 nano .env
-python bot.py
+set -a; . ./.env; set +a
+python migrate.py
 ```
+
+4. Run the bot and, in a separate terminal with the virtualenv activated, the
+single posting worker. Both need the same `.env`; keep both running:
+
+```bash
+python bot.py
+# Separate terminal:
+python worker.py
+```
+
+For an existing ledger, back up PostgreSQL and test the upgrade on a restored
+copy before migrating. Use a database backup/restore to move an existing ledger:
+public JSON exports omit sealed details, owners, anchors and event history, and
+`seed_fly.py` imports complete pick records only, not the event history.
 
 ## Configuration
 
@@ -168,13 +193,13 @@ python bot.py
 | `ADMIN_IDS` | Comma-separated Telegram user ids; may commit and settle any pick |
 | `ALLOWED_USER_IDS` | Comma-separated ids allowed to commit and settle their own picks |
 | `DB_USER` `DB_PASS` `DB_NAME` `DB_HOST` `DB_PORT` | PostgreSQL connection |
-| `REVEAL_INTERVAL_SECONDS` | Reveal worker poll interval (default 30) |
+| `WORKER_INTERVAL_SECONDS` | Posting worker poll interval (default 2) |
 
 If both user lists are empty, nobody can commit (deny by default).
 
 ## Commands
 
-- `/pick <fixture> <market> <selection> <odds> <stake> <kickoff ISO UTC>` — e.g. `/pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z`. Odds are decimal (>1.00), stake is in units (≤100), kickoff must be 5 minutes to 60 days in the future and include a timezone. If the channel post fails, nothing is committed.
+- `/pick <fixture> <market> <selection> <odds> <stake> <kickoff ISO UTC>` — e.g. `/pick "Arsenal v Chelsea" "Match Odds" Arsenal 2.10 2 2026-12-05T15:00:00Z`. Odds are decimal (>1.00), stake is in units (≤100), kickoff must be 5 minutes to 60 days in the future and include a timezone. If posting fails, the committed pick stays queued for the worker to retry; a late anchor does not prove a pre-kickoff commitment.
 - `/verify <id>` — full hash, previous hash, and after kickoff the payload and full salt.
 - `/settle <id> win|loss|void|push` — authorised users, revealed picks only, once.
 - `/stats [all]` — record, units and ROI (win = stake×(odds−1), loss = −stake, void/push = 0; ROI on win+loss stakes). Defaults to your own picks.
