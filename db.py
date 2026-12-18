@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from datetime import datetime, timezone
@@ -37,11 +38,24 @@ class Database:
         return {}
 
     async def connect(self):
+        """Create the pool. Retries transparently for up to ~30s so a slow
+        database start (Fly managed Postgres cold boot, compose startup
+        ordering) doesn't crash the service on boot — the recurring
+        asyncpg TimeoutError crash-loop seen on the Fly machine."""
         dsn = os.getenv("DATABASE_URL")
         if dsn:
-            self.pool = await asyncpg.create_pool(
-                dsn=dsn, min_size=1, max_size=10, **self._ssl_kwargs(dsn))
-            return
+            last_exc = None
+            for attempt in range(10):
+                try:
+                    self.pool = await asyncpg.create_pool(
+                        dsn=dsn, min_size=1, max_size=10,
+                        command_timeout=10, **self._ssl_kwargs(dsn))
+                    return
+                except (asyncpg.PostgresError, OSError, TimeoutError) as e:
+                    last_exc = e
+                    await asyncio.sleep(3)
+            raise RuntimeError(
+                f"could not connect to database after 10 attempts") from last_exc
         self.pool = await asyncpg.create_pool(
             user=os.getenv("DB_USER"),
             password=os.getenv("DB_PASS"),
