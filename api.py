@@ -31,6 +31,7 @@ from typing import Literal, Optional
 import asyncpg
 from fastapi import Depends, FastAPI, Header, Query
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -54,6 +55,17 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Verifiable Ledger API", version="1", lifespan=lifespan)
+
+# Public read-only endpoints are consumed by the browser on tipstapbet.com
+# (the site's Ledger tab fetches /v1/ledger + /v1/ledger.json directly).
+# Writes stay key-authenticated (X-Tipster-Key), so CORS only needs the GETs.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://tipstapbet.com", "https://www.tipstapbet.com"],
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["*"],
+    max_age=600,
+)
 
 
 def _err(status, code, message):
