@@ -70,6 +70,64 @@ app.add_middleware(
     max_age=600,
 )
 
+# ---------------------------------------------------------------- rate limit
+# Single-machine API: an in-process sliding window per client IP is enough to
+# stop a script hammering the public read endpoints. Reads are generous (the
+# site's Ledger tab fetches once per page view); writes get a much tighter
+# budget on top of the per-tipster 30/hour DB limit, so a stolen key can't be
+# brute-forced or a loop drained. /v1/health is exempt (Fly probes it).
+_RL_WINDOW = 60.0
+_RL_LIMITS = {"read": 120, "write": 20, "health": None}
+_RL_HITS: dict[tuple[str, str], list[float]] = {}
+
+
+def _rl_class(method: str, path: str) -> str:
+    if path.startswith("/v1/health"):
+        return "health"
+    if method in ("POST", "PUT", "PATCH", "DELETE"):
+        return "write"
+    return "read"
+
+
+def _rl_client(request) -> str:
+    # Behind Cloudflare → Fly: CF-Connecting-IP is the real client. Fall back
+    # to Fly-Client-IP, then the socket peer.
+    h = request.headers
+    ip = h.get("cf-connecting-ip") or h.get("fly-client-ip")
+    if ip:
+        return ip.strip()
+    return request.client.host if request.client else "unknown"
+
+
+@app.middleware("http")
+async def _rate_limit(request, call_next):
+    import time as _time
+
+    if not request.url.path.startswith("/v1/"):
+        return await call_next(request)
+    cls = _rl_class(request.method, request.url.path)
+    limit = _RL_LIMITS.get(cls)
+    if limit is None:
+        return await call_next(request)
+    now = _time.monotonic()
+    key = (_rl_client(request), cls)
+    hits = _RL_HITS.get(key) or []
+    hits = [t for t in hits if now - t < _RL_WINDOW]
+    if len(hits) >= limit:
+        _RL_HITS[key] = hits
+        retry = int(_RL_WINDOW - (now - hits[0])) + 1
+        return JSONResponse(status_code=429,
+                            content={"error": {"code": "rate_limited",
+                                               "message": "Too many requests — slow down."}},
+                            headers={"Retry-After": str(retry)})
+    hits.append(now)
+    _RL_HITS[key] = hits
+    # prune dead keys so a scan of random IPs cannot grow the dict forever
+    if len(_RL_HITS) > 5000:
+        for k in [k for k, v in _RL_HITS.items() if not v or now - v[-1] > _RL_WINDOW]:
+            _RL_HITS.pop(k, None)
+    return await call_next(request)
+
 
 def _err(status, code, message):
     return JSONResponse(status_code=status,
