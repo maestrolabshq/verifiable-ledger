@@ -54,7 +54,10 @@ async def lifespan(app):
     await db.close()
 
 
-app = FastAPI(title="Verifiable Ledger API", version="1", lifespan=lifespan)
+app = FastAPI(title="Verifiable Ledger API", version="1", lifespan=lifespan,
+              # Production: do not publish the endpoint schema to anonymous
+              # callers. /docs, /redoc and /openapi.json all return 404.
+              docs_url=None, redoc_url=None, openapi_url=None)
 
 # Public read-only endpoints are consumed by the browser on tipstapbet.com
 # (the site's Ledger tab fetches /v1/ledger + /v1/ledger.json directly).
