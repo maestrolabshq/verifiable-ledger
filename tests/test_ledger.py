@@ -285,3 +285,26 @@ def test_browser_verifier_matches_python(tmp_path):
     ok, tampered, fb = json.loads(out)
     assert ok is True and tampered is False
     assert fb == __import__("hashlib").sha256(b"abc").hexdigest()
+
+
+def test_channel_url_handles_public_and_numeric_channel_ids(monkeypatch):
+    """The anchor link must exist for both @name and -100<numeric> channel ids."""
+    from api import _channel_url
+    monkeypatch.setenv("CHANNEL_ID", "@OddsMaestroProof")
+    assert _channel_url(42) == "https://t.me/OddsMaestroProof/42"
+    monkeypatch.setenv("CHANNEL_ID", "-1001234567890")
+    assert _channel_url(42) == "https://t.me/c/1234567890/42"
+    monkeypatch.setenv("CHANNEL_ID", "")
+    assert _channel_url(42) is None
+    assert _channel_url(None) is None
+    monkeypatch.setenv("CHANNEL_ID", "@OddsMaestroProof")
+    assert _channel_url(None) is None
+
+
+def test_worker_bot_kwargs_only_sets_base_url_when_configured(monkeypatch):
+    """TELEGRAM_BASE_URL lets tests point the worker at a mock Bot API."""
+    import worker
+    monkeypatch.delenv("TELEGRAM_BASE_URL", raising=False)
+    assert worker._bot_kwargs() == {}
+    monkeypatch.setenv("TELEGRAM_BASE_URL", "http://127.0.0.1:8099/bot")
+    assert worker._bot_kwargs() == {"base_url": "http://127.0.0.1:8099/bot"}

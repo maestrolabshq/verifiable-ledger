@@ -54,13 +54,23 @@ async def reveal_sweep(bot):
             log.exception("could not reveal pick #%s (will retry)", r["id"])
 
 
+def _bot_kwargs() -> dict:
+    """Let the worker talk to a non-Telegram endpoint for tests.
+
+    TELEGRAM_BASE_URL (e.g. http://127.0.0.1:8099/bot) points python-telegram-bot
+    at a mock Bot API. Unset in production: the library's default Telegram URL.
+    """
+    base = (os.getenv("TELEGRAM_BASE_URL") or "").strip()
+    return {"base_url": base} if base else {}
+
+
 async def main():
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     for noisy in ("httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     await db.connect()
-    async with db.pool.acquire() as lock_conn, Bot(os.environ["BOT_TOKEN"]) as bot:
+    async with db.pool.acquire() as lock_conn, Bot(os.environ["BOT_TOKEN"], **_bot_kwargs()) as bot:
         if not await lock_conn.fetchval("SELECT pg_try_advisory_lock(727002)"):
             raise SystemExit("another worker is already running")
         log.info("worker started (channel=%s, interval=%ss)", CHANNEL, INTERVAL)

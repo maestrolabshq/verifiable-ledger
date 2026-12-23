@@ -227,8 +227,24 @@ def _json(v):
 
 
 def _channel_url(message_id):
+    """Deep link to the anchor message in the public channel, or None.
+
+    @name          -> https://t.me/name/<id>            (public channel)
+    -100<internal> -> https://t.me/c/<internal>/<id>   (private channel; works
+                      for members — Telegram's own link format for channel posts)
+    Anything else  -> None (no link; the anchor badge still shows).
+    """
     name = (os.getenv("CHANNEL_ID") or "").strip()
-    return f"https://t.me/{name[1:]}/{message_id}" if message_id and name.startswith("@") else None
+    if not message_id or not name:
+        return None
+    if name.startswith("@"):
+        return f"https://t.me/{name[1:]}/{message_id}"
+    numeric = name.lstrip("-")
+    if numeric.isdigit():
+        # Channel ids arrive as -100<internal id>; the t.me/c form drops the -100.
+        internal = numeric[3:] if numeric.startswith("100") and len(numeric) > 3 else numeric
+        return f"https://t.me/c/{internal}/{message_id}"
+    return None
 
 
 def _entry(r) -> dict:
